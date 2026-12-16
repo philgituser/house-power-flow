@@ -1,11 +1,11 @@
-import { cardStyles } from "./card-styles.js?v=3";
+import { cardStyles } from "./card-styles.js?v=4";
 import {
   CARD_TYPE, DEFAULT_ICONS, VEHICLE_PHOTOS, configWithDefaults, describeFlow, entityIds, numberFormat, starterConfig,
   sunlightStrength,
-} from "./flow-model.js?v=3";
+} from "./flow-model.js?v=4";
 
 const routes = {
-  solar: "M 295 188 H 382 Q 402 188 402 207 V 246 Q 402 256 412 256 H 421 V 274",
+  solar: "M 286 179 L 380 176 Q 402 175 402 198 V 246 Q 402 256 412 256 H 421 V 274",
   grid: "M 421 275 H 444 Q 453 275 453 266 V 247 Q 453 238 463 238 H 811 Q 825 238 825 253 V 311",
   battery: "M 421 295 V 338",
   home: "M 410 284 H 380 Q 368 284 368 294 V 335 Q 368 346 357 346 H 224",
@@ -15,15 +15,22 @@ const carCables = [
   { start: 653, end: 672, path: "M 653 351 C 655 361 647 387 661 388 Q 669 387 672 374" },
 ];
 const imageURL = new URL("./house.webp", import.meta.url).href;
-const sunlightURL = new URL("./solar-sunbeams.webp", import.meta.url).href;
+const sunlightURL = new URL("./solar-sunbeams.webp?v=4", import.meta.url).href;
 const chargerURL = new URL("./garage-charger.webp", import.meta.url).href;
 const vehicleURLs = Object.fromEntries(Object.keys(VEHICLE_PHOTOS).map((photo) => [
   photo, new URL(`./${photo}.webp`, import.meta.url).href,
 ]));
-const names = { solar: "Solar", grid: "Grid", home: "Home", battery: "SigenStor" };
+const names = { solar: "Solar", grid: "Grid", home: "Home", battery: "Battery" };
 const detailMarkup = '<span class="detail" hidden></span>';
 const modeMarkup = '<span class="mode" hidden></span>';
 const separatorMarkup = '<span class="separator" aria-hidden="true" hidden>·</span>';
+const batteryMarkup = `
+  <span class="charge-panel" hidden>
+    <span class="charge-gauge" aria-hidden="true" hidden></span>
+    <strong class="charge-percent" hidden></strong>
+    ${modeMarkup}
+  </span>`;
+const readingDetails = `<span class="subline" hidden>${modeMarkup + separatorMarkup + detailMarkup}</span>`;
 const readoutMarkup = (key) => `
   <button class="readout" type="button" data-reading="${key}" ${key === "home" ? 'aria-controls="circuits" aria-expanded="false"' : ""}>
     <span class="readout-name">
@@ -32,9 +39,7 @@ const readoutMarkup = (key) => `
       ${key === "home" ? '<span class="expand" aria-hidden="true"></span>' : ""}
     </span>
     <strong class="readout-value">—</strong>
-    <span class="subline" hidden>
-      ${key === "battery" ? detailMarkup + separatorMarkup + modeMarkup : modeMarkup + separatorMarkup + detailMarkup}
-    </span>
+    ${key === "battery" ? batteryMarkup : readingDetails}
   </button>`;
 const routeMarkup = ([key, path]) => `
   <g class="route" data-route="${key}">
@@ -112,18 +117,41 @@ function setColor(element, property, color, fallback) {
   if (element.style.getPropertyValue(property) !== desired) element.style.setProperty(property, desired);
 }
 
-function updateReadout(button, reading, format) {
+function updateReadingDetails(button, reading) {
   const subline = button.querySelector(".subline");
   const detail = subline.querySelector(".detail");
   const mode = subline.querySelector(".mode");
-  setText(button.querySelector(".readout-value"), format.power(reading.watts));
   setText(detail, reading.detail);
   setText(mode, reading.mode ?? "");
   detail.hidden = !reading.detail;
   mode.hidden = !reading.mode;
   subline.querySelector(".separator").hidden = detail.hidden || mode.hidden;
   subline.hidden = detail.hidden && mode.hidden;
-  if (button.dataset.reading !== "home") {
+}
+
+function updateBatteryCharge(button, { charge, mode }, format) {
+  const panel = button.querySelector(".charge-panel");
+  const percentage = panel.querySelector(".charge-percent");
+  const gauge = panel.querySelector(".charge-gauge");
+  const status = panel.querySelector(".mode");
+  const available = charge !== null;
+  setText(percentage, available ? `${format.tenth(charge)}%` : "");
+  setText(status, mode);
+  percentage.hidden = !available;
+  gauge.hidden = !available;
+  if (available) {
+    gauge.style.setProperty("--charge-fill", `${Math.max(0, Math.min(100, charge))}%`);
+  }
+  status.hidden = !mode;
+  panel.hidden = !available && !mode;
+}
+
+function updateReadout(button, reading, format) {
+  const key = button.dataset.reading;
+  setText(button.querySelector(".readout-value"), format.power(reading.watts));
+  if (key === "battery") updateBatteryCharge(button, reading, format);
+  else updateReadingDetails(button, reading);
+  if (key !== "home") {
     button.dataset.entity = reading.entity ?? "";
     button.disabled = !reading.entity;
   }
@@ -213,7 +241,7 @@ class HousePowerFlow extends HTMLElement {
   }
 
   static async getConfigElement() {
-    await import("./card-editor.js?v=3");
+    await import("./card-editor.js?v=4");
     return document.createElement("house-power-flow-editor");
   }
 
@@ -245,6 +273,7 @@ class HousePowerFlow extends HTMLElement {
     const card = this.shadowRoot.querySelector("ha-card");
     card.dataset.showReadoutIcons = String(this.#config.show_readout_icons);
     card.dataset.showCircuitIcons = String(this.#config.show_circuit_icons);
+    this.#readouts.battery.querySelector(".charge-panel").dataset.style = this.#config.charge_style;
     const upper = this.#readouts[this.#config.top_right];
     const lower = this.#readouts[this.#config.top_right === "home" ? "grid" : "home"];
     const top = this.shadowRoot.querySelector(".readouts.top");

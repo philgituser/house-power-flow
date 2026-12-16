@@ -1,6 +1,11 @@
 export const CARD_TYPE = "house-power-flow";
 export const DEFAULT_IDLE_WATTS = 100;
 export const DEFAULT_SOLAR_PEAK_KW = 8;
+export const CHARGE_STYLES = {
+  bar: "Percentage with level bar",
+  number: "Percentage only",
+  battery: "Percentage with battery gauge",
+};
 export const DEFAULT_ICONS = {
   solar: "mdi:solar-panel-large",
   grid: "mdi:transmission-tower",
@@ -38,6 +43,7 @@ export function starterConfig() {
     show_sunlight: true,
     solar_peak_kw: DEFAULT_SOLAR_PEAK_KW,
     show_flow_glow: true,
+    charge_style: "bar",
     top_right: "home",
     circuits: circuitDefaults.map((circuit) => ({ ...circuit })),
     cars: [
@@ -59,6 +65,7 @@ export function configWithDefaults(config) {
     show_sunlight: config.show_sunlight !== false,
     solar_peak_kw: Number.isFinite(solarPeak) && solarPeak >= 1 ? solarPeak : DEFAULT_SOLAR_PEAK_KW,
     show_flow_glow: config.show_flow_glow !== false,
+    charge_style: Object.hasOwn(CHARGE_STYLES, config.charge_style) ? config.charge_style : "bar",
     top_right: config.top_right === "grid" ? "grid" : "home",
     battery_positive_discharges: config.battery_positive_discharges !== false,
     motion: ["animated", "static", "hidden"].includes(config.motion) ? config.motion : "animated",
@@ -108,6 +115,14 @@ function positive(value) {
   return value === null ? null : Math.max(0, value);
 }
 
+function isIdle(watts, threshold) {
+  return watts !== null && (watts === 0 || Math.abs(watts) < threshold);
+}
+
+function displayedPower(watts, threshold) {
+  return isIdle(watts, threshold) ? 0 : watts;
+}
+
 export function numberFormat(locale) {
   const whole = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
   const decimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
@@ -130,7 +145,6 @@ function secondary(state, kind, format, assumeWattHours = false) {
   if (value === null) return "";
   const unit = unitOf(state);
   if (kind === "percent") return `${format.decimal(value)}%`;
-  if (kind === "battery_percent") return `${format.tenth(value)}%`;
   if (kind === "energy") {
     const factor = energyUnits[unit.toLowerCase()] ?? (!unit && assumeWattHours ? 0.001 : undefined);
     if (factor !== undefined) return `${format.decimal(value * factor)} kWh`;
@@ -149,7 +163,7 @@ function describeCircuit(circuit, states, format, idleWatts) {
     watts,
     value: watts === null || watts >= 0 ? format.power(watts) : `−${format.power(watts)}`,
     detail: secondary(states[circuit.secondary], circuit.secondary_kind, format, /_wh$/i.test(circuit.secondary ?? "")),
-    idle: watts !== null && (watts === 0 || Math.abs(watts) < idleWatts),
+    idle: isIdle(watts, idleWatts),
   };
 }
 
@@ -160,17 +174,18 @@ export function describeFlow(config, states, format) {
   const rawBattery = config.battery ? power(states[config.battery]) : 0;
   const battery = rawBattery === null ? null : rawBattery * (config.battery_positive_discharges ? 1 : -1);
   const netGrid = gridImport === null || gridExport === null ? null : gridImport - gridExport;
-  const grid = netGrid !== null && Math.abs(netGrid) < 50 ? 0 : netGrid;
   const hasSupply = config.solar || config.battery || config.grid_import || config.grid_export;
   const canBalance = hasSupply && [solar, netGrid, battery].every((value) => value !== null);
   const home = config.home
     ? positive(power(states[config.home]))
     : canBalance ? Math.max(0, solar + netGrid + battery) : null;
-  const batteryMode = battery === null ? "" : battery > 0 ? "Discharging" : battery < 0 ? "Charging" : "Idle";
+  const visibleBattery = displayedPower(battery, config.idle_watts);
+  const grid = displayedPower(netGrid, config.idle_watts);
+  const batteryMode = visibleBattery === null ? "" : visibleBattery > 0 ? "Discharging" : visibleBattery < 0 ? "Charging" : "Idle";
   const gridMode = grid === null ? "" : grid > 0 ? "Importing" : grid < 0 ? "Exporting" : "";
-  const daily = (id) => {
+  const daily = (id, label = "today") => {
     const value = secondary(states[id], "energy", format);
-    return value ? `${value} today` : "";
+    return value ? `${value} ${label}` : "";
   };
   const circuits = config.circuits
     .filter(({ entity }) => entity)
@@ -180,10 +195,15 @@ export function describeFlow(config, states, format) {
     .sort((left, right) => Math.abs(right.watts) - Math.abs(left.watts));
   return {
     readings: {
-      solar: { watts: config.solar ? solar : null, detail: daily(config.solar_today), entity: config.solar },
-      grid: { watts: config.grid_import || config.grid_export ? grid : null, detail: daily(config.grid_today), mode: gridMode, entity: grid < 0 ? (config.grid_export || config.grid_import) : (config.grid_import || config.grid_export) },
-      battery: { watts: config.battery ? battery : null, detail: secondary(states[config.battery_soc], "battery_percent", format), mode: config.battery ? batteryMode : "", entity: config.battery || config.battery_soc },
-      home: { watts: home, detail: daily(config.home_today) },
+      solar: { watts: config.solar ? displayedPower(solar, config.idle_watts) : null, detail: daily(config.solar_today), entity: config.solar },
+      grid: { watts: config.grid_import || config.grid_export ? grid : null, detail: daily(config.grid_today, "imported"), mode: gridMode, entity: netGrid < 0 ? (config.grid_export || config.grid_import) : (config.grid_import || config.grid_export) },
+      battery: {
+        watts: config.battery ? visibleBattery : null,
+        charge: numericState(states[config.battery_soc]),
+        mode: config.battery ? batteryMode : "",
+        entity: config.battery || config.battery_soc,
+      },
+      home: { watts: displayedPower(home, config.idle_watts), detail: daily(config.home_today) },
     },
     active,
     idle: circuits.filter(({ idle }) => idle),

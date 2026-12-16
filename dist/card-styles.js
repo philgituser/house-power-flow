@@ -73,7 +73,7 @@ export const cardStyles = String.raw`
   }
   .readout:nth-child(2)::before { right: 0; left: auto; }
   .readout:not(:disabled):hover { background: #17263e8c; }
-  [data-reading="solar"] { --accent: var(--home); }
+  [data-reading="solar"] { --accent: var(--solar); }
   [data-reading="battery"] { --accent: var(--battery); }
   [data-reading="home"] { --accent: var(--home); }
   .readout-name, .subline {
@@ -103,10 +103,59 @@ export const cardStyles = String.raw`
     line-height: 1.05;
     white-space: nowrap;
   }
-  .readout-value, .subline { font-variant-numeric: tabular-nums; }
+  .readout-value, .subline, .charge-panel { font-variant-numeric: tabular-nums; }
   .subline { flex-wrap: wrap; column-gap: 4px; color: var(--muted); font-size: clamp(.66rem, 2.7cqi, .79rem); }
-  [data-reading="battery"] .detail { color: #f7f8fc; font-weight: 650; }
-  .subline .mode { color: var(--accent); }
+  .subline .mode, .charge-panel .mode { color: var(--accent); }
+  .charge-panel {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    column-gap: 7px;
+    row-gap: 3px;
+    margin-top: 1px;
+  }
+  .charge-percent {
+    color: #f7f8fc;
+    font-size: clamp(.97rem, 3.8cqi, 1.32rem);
+    font-weight: 720;
+    line-height: 1;
+  }
+  .charge-panel .mode { font-size: clamp(.66rem, 2.7cqi, .79rem); line-height: 1; }
+  .charge-panel[data-style="number"] .charge-percent { font-size: clamp(1.12rem, 4.5cqi, 1.5rem); }
+  .charge-panel[data-style="number"] .charge-gauge { display: none; }
+  .charge-panel[data-style="bar"] .charge-gauge {
+    order: 1;
+    flex-basis: 100%;
+    height: 4px;
+    border-radius: 3px;
+    background: linear-gradient(to right, var(--accent) var(--charge-fill), #29394d var(--charge-fill));
+  }
+  .charge-panel[data-style="battery"] .charge-gauge {
+    position: relative;
+    order: -1;
+    align-self: center;
+    width: 24px;
+    height: 12px;
+    margin-right: 2px;
+    border: 1px solid var(--accent);
+    border-radius: 3px;
+  }
+  .charge-panel[data-style="battery"] .charge-gauge::before {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    background: linear-gradient(to right, var(--accent) var(--charge-fill), transparent var(--charge-fill));
+  }
+  .charge-panel[data-style="battery"] .charge-gauge::after {
+    content: "";
+    position: absolute;
+    right: -3px;
+    top: 3px;
+    width: 2px;
+    height: 4px;
+    border-radius: 0 1px 1px 0;
+    background: var(--accent);
+  }
   [data-show-readout-icons="false"] .readout-icon,
   [data-show-circuit-icons="false"] .circuit ha-icon { display: none; }
   .scene { position: relative; aspect-ratio: 3 / 2; }
@@ -129,15 +178,17 @@ export const cardStyles = String.raw`
   }
   .sun-rays {
     position: absolute;
-    left: 25%;
-    top: 4%;
-    width: 34%;
+    left: 15%;
+    top: 3%;
+    width: 54%;
     height: auto;
+    opacity: .82;
+    mask-image: linear-gradient(#000 45%, #0008 78%, transparent);
   }
   .lit-panels {
     position: absolute;
     inset: 0;
-    background: radial-gradient(ellipse at 34% 28%, #ffe2a668, transparent 24%);
+    background: radial-gradient(ellipse 24% 15% at 33% 28%, #ffebbc9e, #ffdc9930 52%, transparent);
     clip-path: polygon(16% 36.5%, 23.6% 25.3%, 47.6% 23.5%, 43.8% 35.3%);
     mix-blend-mode: screen;
   }
@@ -225,11 +276,8 @@ export const cardStyles = String.raw`
     pointer-events: none;
   }
   .load-strip {
-    margin: 10px 12px 12px;
+    margin: 8px 12px 12px;
     display: flex;
-    border: 1px solid var(--edge);
-    border-radius: 11px;
-    background: var(--panel);
   }
   .load-strip .circuit {
     flex: 1;
@@ -237,7 +285,6 @@ export const cardStyles = String.raw`
     padding: 8px 6px;
     gap: 4px;
   }
-  .load-strip .circuit:not(:first-child) { border-left: 1px solid var(--edge); }
   .load-strip .circuit-info { display: contents; }
   .load-strip .name { grid-column: 2; font-size: .69rem; }
   .load-strip .circuit-watts { grid-column: 2; text-align: left; font-size: .89rem; }
