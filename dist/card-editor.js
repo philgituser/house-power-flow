@@ -1,4 +1,4 @@
-import { CARD_TYPE, CHARGE_STYLES, DEFAULT_ICONS, READOUT_LAYOUTS, VEHICLE_PHOTOS, configWithDefaults, defaultVehiclePhoto } from "./flow-model.js?v=8";
+import { CARD_TYPE, CHARGE_STYLES, DEFAULT_ICONS, READOUT_LAYOUTS, VEHICLE_PHOTOS, configWithDefaults, defaultVehiclePhoto } from "./flow-model.js?v=9";
 
 const textField = (name, label, helper) => ({ name, label, helper, selector: { text: {} } });
 const entityField = (name, label, domains = ["sensor"], helper) => ({
@@ -72,6 +72,7 @@ const carFields = [
   textField("name", "Car name"),
   entityField("tracker", "Location tracker", ["device_tracker", "person"], "The car appears when its location is Home."),
   entityField("cable", "Charge cable connected (optional)", ["binary_sensor"], "The cable appears when this sensor is on and the car is at Home."),
+  entityField("charging", "Active charging (optional)", ["binary_sensor", "sensor"], "Choose a charging status or per-car charge power sensor for the lightning icon."),
   entityField("soc", "Vehicle battery charge (optional)", ["sensor"], "Choose a percentage sensor to show the car's charge above its bay."),
   selectField("photo", "Vehicle photo", Object.entries(VEHICLE_PHOTOS)),
 ];
@@ -228,7 +229,7 @@ class HousePowerFlowEditor extends HTMLElement {
     if (key === "cars") {
       const hint = document.createElement("p");
       hint.className = "hint";
-      hint.textContent = "Choose a vehicle photo, location tracker and cable sensor for each bay.";
+      hint.textContent = "Choose a photo and tracker for each car. You can also show charge level, cable connection and active charging.";
       group.body.append(hint);
     }
     group.body.append(entries, add);

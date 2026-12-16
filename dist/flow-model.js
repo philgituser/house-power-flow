@@ -102,7 +102,7 @@ export function entityIds(config) {
     config.solar, config.solar_today, config.grid_import, config.grid_export, config.grid_today,
     config.battery, config.battery_soc, config.home, config.home_today,
     ...config.circuits.flatMap(({ entity, secondary }) => [entity, secondary]),
-    ...config.cars.flatMap(({ tracker, cable, soc }) => [tracker, cable, soc]),
+    ...config.cars.flatMap(({ tracker, cable, soc, charging }) => [tracker, cable, soc, charging]),
   ].filter(Boolean))];
 }
 
@@ -124,6 +124,13 @@ function power(state) {
   const unit = unitOf(state);
   const factor = unit === "MW" ? 1e6 : powerUnits[unit.toLowerCase()];
   return value === null || !Number.isFinite(factor) ? null : value * factor;
+}
+
+function isCharging(state, idleWatts) {
+  const status = state?.state?.trim().toLowerCase();
+  if (status === "on" || status === "charging") return true;
+  const unit = unitOf(state).toLowerCase();
+  return Boolean(unit) && Object.hasOwn(powerUnits, unit) && power(state) >= Math.max(1, idleWatts);
 }
 
 function positive(value) {
@@ -230,6 +237,7 @@ export function describeFlow(config, states, format) {
       return {
         present: tracker?.state === "home",
         plugged: states[car.cable]?.state === "on",
+        charging: isCharging(states[car.charging], config.idle_watts),
         soc: soc !== null && soc >= 0 && soc <= 100 ? soc : null,
         name: car.name || tracker?.attributes?.friendly_name || VEHICLE_PHOTOS[photo],
         photo,

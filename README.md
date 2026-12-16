@@ -14,7 +14,7 @@ If you are switching from a manual installation, use `/hacsfiles/house-power-flo
 
 ## Manual installation
 
-Copy the contents of `dist/` into Home Assistant's `/config/www/house-power-flow/` folder, keeping the JavaScript and WebP files together. Register `/local/house-power-flow/house-power-flow.js?v=8` under **Settings → Dashboards → Resources** as a **JavaScript module**, then reload the dashboard. [Home Assistant resource documentation](https://contributors.home-assistant.io/frontend/custom-ui/resources/)
+Copy the contents of `dist/` into Home Assistant's `/config/www/house-power-flow/` folder, keeping the JavaScript and WebP files together. Register `/local/house-power-flow/house-power-flow.js?v=9` under **Settings → Dashboards → Resources** as a **JavaScript module**, then reload the dashboard. [Home Assistant resource documentation](https://contributors.home-assistant.io/frontend/custom-ui/resources/)
 
 ## Wide driveway artwork
 
@@ -24,7 +24,7 @@ At 680 px and wider, **Compact full-width layout** places the readouts beside th
 
 ## Card editor
 
-- **Garage cars** lets you add up to two vehicles and choose a photo, name, location tracker, optional cable sensor and optional battery percentage sensor for each bay. A car appears when its tracker reports Home. An available charge reading appears above the car with a small level bar. The central charger draws a cable to each car that is home with its cable sensor on. Previously saved bays without a photo default to the red Model Y on the left and the white Model 3 on the right.
+- **Garage cars** lets you choose a photo, name and location tracker for each bay, with optional sensors for cable connection, charge level and active charging. A car appears when its tracker reports Home. The cable follows the connection sensor, and the lightning bolt follows the active charging sensor. Choose a binary sensor that turns on, a status sensor that reports `charging`, or a per-car power sensor that reaches the idle threshold while charging. An available battery percentage appears with a small level bar.
 - **Home circuits** lets you add or remove circuits and choose the power sensor, name, icon, colour and optional secondary reading. The preset rows include Cars and Hot water energy in kWh and UPS charge in percent.
 - **Display and performance** lets you adjust the solar output for full sunlight, disable sunlight or glow, and choose how the paths move. The sunlight is faint below 1 kW and reaches full strength at 8 kW by default. Active power paths glow with either animated or static arrows. Choose **No animations · static arrows** or **Hide flow lines** to remove motion. Reduced-motion preferences also apply. Main readings below the idle threshold show 0 W and their paths stop glowing. The threshold starts at 100 W, and a reading of exactly 100 W counts as active. The optional idle circuit heading starts hidden.
 - **Layout and icons** lets you position the main readouts, choose the main icons, and hide main and circuit icons separately. The default puts Solar and Grid at the top, with Home bottom left and Battery bottom right. Battery charge can be displayed as a percentage with a level bar, a percentage only, or a percentage with a compact battery gauge. The active circuit strip has an inset outline by default, with a borderless option.

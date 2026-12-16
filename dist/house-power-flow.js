@@ -1,8 +1,8 @@
-import { cardStyles } from "./card-styles.js?v=8";
+import { cardStyles } from "./card-styles.js?v=9";
 import {
   CARD_TYPE, DEFAULT_ICONS, READOUT_LAYOUTS, VEHICLE_PHOTOS, configWithDefaults, describeFlow, entityIds, numberFormat, starterConfig,
   sunlightStrength,
-} from "./flow-model.js?v=8";
+} from "./flow-model.js?v=9";
 
 const artworkLayouts = {
   garage: {
@@ -27,16 +27,25 @@ const artworkLayouts = {
       home: "M 654 321 H 608 Q 596 321 590 330 L 575 348 Q 568 356 554 356 H 457",
     },
     cables: [
-      { start: [185, 347], end: [69, 468], path: "M 185 347 C 182 370 174 373 148 372 H 88 C 61 374 40 381 34 403 L 35 449 Q 34 469 48 475 Q 59 477 69 468" },
-      { start: [193, 347], end: [231, 355], path: "M 193 347 C 193 378 210 385 222 375 Q 228 369 231 355" },
+      {
+        start: [185, 347], end: [53, 421],
+        path: "M 185 347 C 184 374 184 394 181 416 Q 179 433 163 440 C 125 455 67 463 46 481 Q 41 486 43 477",
+        connector: "M 43 477 C 39 455 46 443 53 421",
+      },
+      {
+        start: [193, 347], end: [219, 370],
+        path: "M 193 347 C 194 365 191 385 193 402 Q 193 414 204 410 Q 212 408 213 400",
+        connector: "M 213 400 Q 212 385 219 370",
+      },
     ],
   },
 };
-for (const artwork of Object.values(artworkLayouts)) {
+for (const [key, artwork] of Object.entries(artworkLayouts)) {
   artwork.house = new URL("house.webp", artwork.directory).href;
-  artwork.vehicles = Object.fromEntries(Object.keys(VEHICLE_PHOTOS).map((photo) => [
-    photo, new URL(`${photo}.webp`, artwork.directory).href,
-  ]));
+  artwork.vehicles = Object.fromEntries(Object.keys(VEHICLE_PHOTOS).map((photo) => {
+    const revision = key === "driveway" && photo === "red-model-y" ? "?v=2" : "";
+    return [photo, new URL(`${photo}.webp${revision}`, artwork.directory).href];
+  }));
 }
 const sunlightURL = new URL("./solar-sunbeams.webp?v=4", import.meta.url).href;
 const chargerURL = new URL("./garage-charger.webp", import.meta.url).href;
@@ -74,7 +83,12 @@ const markerMarkup = (key) => `
 const slotMarkup = (index) => `
   <button class="vehicle" type="button" data-bay="${index}" hidden>
     <img class="car-photo" alt="" decoding="async">
-    <span class="car-charge" aria-hidden="true" hidden></span>
+    <span class="car-charge" aria-hidden="true" hidden>
+      <span class="car-charge-readout">
+        <ha-icon class="car-charging-icon" icon="mdi:lightning-bolt" hidden></ha-icon>
+        <span class="car-charge-percent"></span>
+      </span>
+    </span>
   </button>`;
 
 const cardTemplate = document.createElement("template");
@@ -97,11 +111,18 @@ cardTemplate.innerHTML = `
           </svg>
           ${slotMarkup(0)}${slotMarkup(1)}
           <svg class="overlay garage-cables" viewBox="0 0 900 600" preserveAspectRatio="none" aria-hidden="true">
-            ${artworkLayouts.garage.cables.map(({ path, start, end }, index) => `
+            ${artworkLayouts.garage.cables.map(({ path, start }, index) => `
               <g data-cable="${index}" style="display: none">
                 <path class="cable-outline" d="${path}"></path>
                 <path class="cable" d="${path}"></path>
                 <circle class="socket" cx="${start[0]}" cy="${start[1]}" r="3.5"></circle>
+              </g>`).join("")}
+          </svg>
+          <svg class="overlay garage-connectors" viewBox="0 0 900 600" preserveAspectRatio="none" aria-hidden="true">
+            ${artworkLayouts.garage.cables.map(({ end }, index) => `
+              <g data-connector="${index}" style="display: none">
+                <path class="cable-outline"></path>
+                <path class="cable"></path>
                 <circle class="socket" cx="${end[0]}" cy="${end[1]}" r="3.5"></circle>
               </g>`).join("")}
           </svg>
@@ -238,6 +259,7 @@ class HousePowerFlow extends HTMLElement {
   #paths;
   #vehicles;
   #cables;
+  #connectors;
   #sunlight;
   #scene;
   #houseArt;
@@ -253,6 +275,7 @@ class HousePowerFlow extends HTMLElement {
       .map((path) => [path.dataset.route, path]));
     this.#vehicles = [...this.shadowRoot.querySelectorAll(".vehicle")];
     this.#cables = [...this.shadowRoot.querySelectorAll("[data-cable]")];
+    this.#connectors = [...this.shadowRoot.querySelectorAll("[data-connector]")];
     this.#sunlight = this.shadowRoot.querySelector(".sunlight");
     this.#scene = this.shadowRoot.querySelector(".scene");
     this.#houseArt = this.#scene.querySelector(".house-art");
@@ -279,7 +302,7 @@ class HousePowerFlow extends HTMLElement {
   }
 
   static async getConfigElement() {
-    await import("./card-editor.js?v=8");
+    await import("./card-editor.js?v=9");
     return document.createElement("house-power-flow-editor");
   }
 
@@ -351,12 +374,12 @@ class HousePowerFlow extends HTMLElement {
       for (const layer of this.#paths[route].querySelectorAll("path")) layer.setAttribute("d", path);
     }
     this.#cables.forEach((cable, index) => {
-      const { path, start, end } = artwork.cables[index];
-      for (const layer of cable.querySelectorAll("path")) layer.setAttribute("d", path);
-      const sockets = cable.querySelectorAll("circle");
-      [start, end].forEach(([x, y], point) => {
-        sockets[point].setAttribute("cx", x);
-        sockets[point].setAttribute("cy", y);
+      const { path, start, end, connector = "" } = artwork.cables[index];
+      [[cable, path, start], [this.#connectors[index], connector, end]].forEach(([segment, geometry, [x, y]]) => {
+        for (const layer of segment.querySelectorAll("path")) layer.setAttribute("d", geometry);
+        const socket = segment.querySelector("circle");
+        socket.setAttribute("cx", x);
+        socket.setAttribute("cy", y);
       });
     });
   }
@@ -406,18 +429,24 @@ class HousePowerFlow extends HTMLElement {
       const plugged = car?.present && car.plugged;
       button.hidden = !car?.present;
       this.#cables[index].style.display = plugged ? "" : "none";
+      this.#connectors[index].style.display = plugged ? "" : "none";
       if (!car?.present) return;
       const photo = button.querySelector(".car-photo");
       const photoURL = artworkLayouts[this.#artwork].vehicles[car.photo];
       if (photo.src !== photoURL) photo.src = photoURL;
       const charge = button.querySelector(".car-charge");
       const percentage = car.soc === null ? "" : `${this.#format.decimal(Math.round(car.soc))}%`;
-      charge.hidden = !percentage;
-      setText(charge, percentage);
+      charge.hidden = !percentage && !car.charging;
+      charge.toggleAttribute("data-level", Boolean(percentage));
+      charge.querySelector(".car-charging-icon").hidden = !car.charging;
+      const chargePercentage = charge.querySelector(".car-charge-percent");
+      chargePercentage.hidden = !percentage;
+      setText(chargePercentage, percentage);
       if (percentage) charge.style.setProperty("--car-soc", `${car.soc}%`);
       const chargeStatus = percentage ? ` · ${percentage} battery` : "";
+      const chargingStatus = car.charging ? " · charging" : "";
       const cableStatus = plugged ? " · cable connected" : "";
-      const status = `${car.name} at home${chargeStatus}${cableStatus}`;
+      const status = `${car.name} at home${chargeStatus}${chargingStatus}${cableStatus}`;
       button.title = status;
       button.setAttribute("aria-label", status);
       button.dataset.entity = plugged ? car.cable : car.tracker;

@@ -306,9 +306,11 @@ export const cardStyles = String.raw`
   }
   .vehicle[data-bay="0"] { left: 62.5%; }
   .vehicle[data-bay="1"] { left: 80.5%; }
-  [data-artwork="driveway"] .vehicle[data-bay="0"] { left: 17%; top: 89%; width: 27%; z-index: 1; }
-  [data-artwork="driveway"] .vehicle[data-bay="1"] { left: 32%; top: 67%; width: 17.5%; }
-  [data-artwork="driveway"] .garage-cables { z-index: 2; }
+  [data-artwork="driveway"] .vehicle[data-bay="0"] { left: 15.5%; top: 89%; width: 22.5%; z-index: 3; }
+  [data-artwork="driveway"] .vehicle[data-bay="1"] { left: 30.5%; top: 67%; width: 17.5%; z-index: 2; }
+  [data-artwork="driveway"] .garage-cables { z-index: 1; }
+  [data-artwork="driveway"] .garage-connectors { z-index: 4; }
+  [data-artwork="driveway"] .cable { stroke: #88cbb0; stroke-width: 2.6; }
   .vehicle::before {
     content: "";
     position: absolute;
@@ -344,7 +346,9 @@ export const cardStyles = String.raw`
     text-align: center;
     white-space: nowrap;
   }
-  .car-charge::after {
+  .car-charge-readout { display: flex; align-items: center; justify-content: center; gap: 3px; }
+  .car-charging-icon { color: var(--solar); --mdc-icon-size: 12px; }
+  .car-charge[data-level]::after {
     content: "";
     display: block;
     height: 2px;
