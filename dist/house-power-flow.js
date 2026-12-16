@@ -1,8 +1,8 @@
-import { cardStyles } from "./card-styles.js?v=5";
+import { cardStyles } from "./card-styles.js?v=6";
 import {
-  CARD_TYPE, DEFAULT_ICONS, VEHICLE_PHOTOS, configWithDefaults, describeFlow, entityIds, numberFormat, starterConfig,
+  CARD_TYPE, DEFAULT_ICONS, READOUT_LAYOUTS, VEHICLE_PHOTOS, configWithDefaults, describeFlow, entityIds, numberFormat, starterConfig,
   sunlightStrength,
-} from "./flow-model.js?v=5";
+} from "./flow-model.js?v=6";
 
 const routes = {
   solar: "M 286 179 L 380 176 Q 402 175 402 198 V 246 Q 402 256 412 256 H 421 V 274",
@@ -54,13 +54,14 @@ const markerMarkup = (key) => `
 const slotMarkup = (index) => `
   <button class="vehicle" type="button" data-bay="${index}" hidden>
     <img class="car-photo" alt="" decoding="async">
+    <span class="car-charge" aria-hidden="true" hidden></span>
   </button>`;
 
 const cardTemplate = document.createElement("template");
 cardTemplate.innerHTML = `
   <style>${cardStyles}</style>
   <ha-card>
-    <div class="readouts top">${readoutMarkup("solar")}${readoutMarkup("home")}</div>
+    <div class="readouts top">${READOUT_LAYOUTS.home_left.top.map(readoutMarkup).join("")}</div>
     <div class="scene">
       <img class="house-art" src="${imageURL}" width="1200" height="800" alt="" decoding="async">
       <div class="sunlight" hidden aria-hidden="true">
@@ -83,7 +84,7 @@ cardTemplate.innerHTML = `
           </g>`).join("")}
       </svg>
     </div>
-    <div class="readouts bottom">${readoutMarkup("battery")}${readoutMarkup("grid")}</div>
+    <div class="readouts bottom">${READOUT_LAYOUTS.home_left.bottom.map(readoutMarkup).join("")}</div>
     <div class="load-strip" role="group" aria-label="Largest active circuits" hidden></div>
     <section id="circuits" class="circuit-pane" aria-labelledby="circuits-title" hidden>
       <h2 id="circuits-title">Home circuits</h2>
@@ -207,6 +208,8 @@ class HousePowerFlow extends HTMLElement {
   #view;
   #expanded = false;
   #observer;
+  #inView = false;
+  #frame = null;
   #readouts;
   #paths;
   #vehicles;
@@ -241,7 +244,7 @@ class HousePowerFlow extends HTMLElement {
   }
 
   static async getConfigElement() {
-    await import("./card-editor.js?v=5");
+    await import("./card-editor.js?v=6");
     return document.createElement("house-power-flow-editor");
   }
 
@@ -255,16 +258,19 @@ class HousePowerFlow extends HTMLElement {
 
   connectedCallback() {
     if (!("IntersectionObserver" in window)) {
-      this.setAttribute("in-view", "");
+      this.#setInView(true);
       return;
     }
-    this.#observer = new IntersectionObserver(([entry]) => this.toggleAttribute("in-view", entry.isIntersecting));
+    this.#observer = new IntersectionObserver((entries, observer) => {
+      if (observer === this.#observer) this.#setInView(entries.at(-1).isIntersecting);
+    });
     this.#observer.observe(this);
   }
 
   disconnectedCallback() {
     this.#observer?.disconnect();
-    this.removeAttribute("in-view");
+    this.#observer = undefined;
+    this.#setInView(false);
   }
 
   setConfig(config) {
@@ -275,12 +281,12 @@ class HousePowerFlow extends HTMLElement {
     card.dataset.showCircuitIcons = String(this.#config.show_circuit_icons);
     card.dataset.circuitStripStyle = this.#config.circuit_strip_style;
     this.#readouts.battery.querySelector(".charge-panel").dataset.style = this.#config.charge_style;
-    const upper = this.#readouts[this.#config.top_right];
-    const lower = this.#readouts[this.#config.top_right === "home" ? "grid" : "home"];
-    const top = this.shadowRoot.querySelector(".readouts.top");
-    const bottom = this.shadowRoot.querySelector(".readouts.bottom");
-    if (upper.parentElement !== top) top.append(upper);
-    if (lower.parentElement !== bottom) bottom.append(lower);
+    const layout = READOUT_LAYOUTS[this.#config.readout_layout];
+    for (const position of ["top", "bottom"]) {
+      const row = this.shadowRoot.querySelector(`.readouts.${position}`);
+      const [left, right] = layout[position].map((key) => this.#readouts[key]);
+      if (row.firstElementChild !== left || row.lastElementChild !== right) row.append(left, right);
+    }
     const scene = this.shadowRoot.querySelector(".scene");
     scene.dataset.motion = this.#config.motion;
     scene.dataset.glow = String(this.#config.show_flow_glow);
@@ -292,7 +298,26 @@ class HousePowerFlow extends HTMLElement {
 
   set hass(value) {
     this.#hass = value;
-    this.#refresh(false);
+    this.#scheduleRefresh();
+  }
+
+  #setInView(visible) {
+    this.#inView = visible;
+    this.toggleAttribute("in-view", visible);
+    if (visible) {
+      this.#scheduleRefresh();
+    } else if (this.#frame !== null) {
+      cancelAnimationFrame(this.#frame);
+      this.#frame = null;
+    }
+  }
+
+  #scheduleRefresh() {
+    if (!this.#inView || !this.#config || this.#frame !== null) return;
+    this.#frame = requestAnimationFrame(() => {
+      this.#frame = null;
+      this.#refresh(false);
+    });
   }
 
   #refresh(force) {
@@ -324,7 +349,14 @@ class HousePowerFlow extends HTMLElement {
       if (!car?.present) return;
       const photo = button.querySelector(".car-photo");
       if (photo.src !== vehicleURLs[car.photo]) photo.src = vehicleURLs[car.photo];
-      const status = plugged ? `${car.name} at home · cable connected` : `${car.name} at home`;
+      const charge = button.querySelector(".car-charge");
+      const percentage = car.soc === null ? "" : `${this.#format.decimal(Math.round(car.soc))}%`;
+      charge.hidden = !percentage;
+      setText(charge, percentage);
+      if (percentage) charge.style.setProperty("--car-soc", `${car.soc}%`);
+      const chargeStatus = percentage ? ` · ${percentage} battery` : "";
+      const cableStatus = plugged ? " · cable connected" : "";
+      const status = `${car.name} at home${chargeStatus}${cableStatus}`;
       button.title = status;
       button.setAttribute("aria-label", status);
       button.dataset.entity = plugged ? car.cable : car.tracker;

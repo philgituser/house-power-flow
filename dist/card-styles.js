@@ -275,6 +275,32 @@ export const cardStyles = String.raw`
     height: auto;
     pointer-events: none;
   }
+  .car-charge {
+    position: absolute;
+    bottom: calc(100% + 3px);
+    left: 50%;
+    transform: translateX(-50%);
+    min-width: 30px;
+    padding: 2px 4px 3px;
+    border: 1px solid #a5b3ca73;
+    border-radius: 5px;
+    background: #091224f5;
+    color: #f7f8fc;
+    font-size: clamp(.65rem, 2.6cqi, .8rem);
+    font-weight: 720;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .car-charge::after {
+    content: "";
+    display: block;
+    height: 2px;
+    margin-top: 2px;
+    border-radius: 1px;
+    background: linear-gradient(to right, var(--battery) var(--car-soc), #354258 var(--car-soc));
+  }
   .load-strip {
     margin: 8px 12px 12px;
     display: flex;

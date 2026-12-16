@@ -6,6 +6,11 @@ export const CHARGE_STYLES = {
   number: "Percentage only",
   battery: "Percentage with battery gauge",
 };
+export const READOUT_LAYOUTS = {
+  home_left: { label: "Home bottom left · Battery bottom right", top: ["solar", "grid"], bottom: ["home", "battery"] },
+  battery_left: { label: "Battery bottom left · Home bottom right", top: ["solar", "grid"], bottom: ["battery", "home"] },
+  home_top: { label: "Home top right · Grid bottom right", top: ["solar", "home"], bottom: ["battery", "grid"] },
+};
 export const DEFAULT_ICONS = {
   solar: "mdi:solar-panel-large",
   grid: "mdi:transmission-tower",
@@ -45,7 +50,7 @@ export function starterConfig() {
     solar_peak_kw: DEFAULT_SOLAR_PEAK_KW,
     show_flow_glow: true,
     charge_style: "bar",
-    top_right: "home",
+    readout_layout: "home_left",
     circuits: circuitDefaults.map((circuit) => ({ ...circuit })),
     cars: [
       { name: "Model Y", photo: "red-model-y" },
@@ -68,7 +73,9 @@ export function configWithDefaults(config) {
     solar_peak_kw: Number.isFinite(solarPeak) && solarPeak >= 1 ? solarPeak : DEFAULT_SOLAR_PEAK_KW,
     show_flow_glow: config.show_flow_glow !== false,
     charge_style: Object.hasOwn(CHARGE_STYLES, config.charge_style) ? config.charge_style : "bar",
-    top_right: config.top_right === "grid" ? "grid" : "home",
+    readout_layout: Object.hasOwn(READOUT_LAYOUTS, config.readout_layout)
+      ? config.readout_layout
+      : config.top_right === "home" ? "home_top" : "home_left",
     battery_positive_discharges: config.battery_positive_discharges !== false,
     motion: ["animated", "static", "hidden"].includes(config.motion) ? config.motion : "animated",
     circuits: Array.isArray(config.circuits) ? config.circuits.filter(Boolean) : [],
@@ -89,7 +96,7 @@ export function entityIds(config) {
     config.solar, config.solar_today, config.grid_import, config.grid_export, config.grid_today,
     config.battery, config.battery_soc, config.home, config.home_today,
     ...config.circuits.flatMap(({ entity, secondary }) => [entity, secondary]),
-    ...config.cars.flatMap(({ tracker, cable }) => [tracker, cable]),
+    ...config.cars.flatMap(({ tracker, cable, soc }) => [tracker, cable, soc]),
   ].filter(Boolean))];
 }
 
@@ -213,9 +220,11 @@ export function describeFlow(config, states, format) {
     cars: config.cars.map((car, index) => {
       const tracker = states[car.tracker];
       const photo = Object.hasOwn(VEHICLE_PHOTOS, car.photo) ? car.photo : defaultVehiclePhoto(index);
+      const soc = numericState(states[car.soc]);
       return {
         present: tracker?.state === "home",
         plugged: states[car.cable]?.state === "on",
+        soc: soc !== null && soc >= 0 && soc <= 100 ? soc : null,
         name: car.name || tracker?.attributes?.friendly_name || VEHICLE_PHOTOS[photo],
         photo,
         tracker: car.tracker,

@@ -1,4 +1,4 @@
-import { CARD_TYPE, CHARGE_STYLES, DEFAULT_ICONS, VEHICLE_PHOTOS, configWithDefaults, defaultVehiclePhoto } from "./flow-model.js?v=5";
+import { CARD_TYPE, CHARGE_STYLES, DEFAULT_ICONS, READOUT_LAYOUTS, VEHICLE_PHOTOS, configWithDefaults, defaultVehiclePhoto } from "./flow-model.js?v=6";
 
 const textField = (name, label, helper) => ({ name, label, helper, selector: { text: {} } });
 const entityField = (name, label, domains = ["sensor"], helper) => ({
@@ -26,7 +26,7 @@ const inputGroups = [
     entityField("home_today", "Home energy today"),
   ]],
   ["Layout and icons", [
-    selectField("top_right", "Top right readout", [["home", "Home"], ["grid", "Grid"]]),
+    selectField("readout_layout", "Main readout layout", Object.entries(READOUT_LAYOUTS).map(([key, layout]) => [key, layout.label])),
     selectField("charge_style", "Battery charge display", Object.entries(CHARGE_STYLES)),
     selectField("circuit_strip_style", "Circuit strip style", [["inset", "Inset outline"], ["plain", "Borderless"]]),
     toggleField("show_readout_icons", "Show main readout icons"),
@@ -63,6 +63,7 @@ const carFields = [
   textField("name", "Car name"),
   entityField("tracker", "Location tracker", ["device_tracker", "person"], "The car appears when its location is Home."),
   entityField("cable", "Charge cable connected (optional)", ["binary_sensor"], "The cable appears when this sensor is on and the car is at Home."),
+  entityField("soc", "Vehicle battery charge (optional)", ["sensor"], "Choose a percentage sensor to show the car's charge above its bay."),
   selectField("photo", "Vehicle photo", Object.entries(VEHICLE_PHOTOS)),
 ];
 const circuitFields = [
