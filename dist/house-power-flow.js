@@ -1,25 +1,45 @@
-import { cardStyles } from "./card-styles.js?v=6";
+import { cardStyles } from "./card-styles.js?v=7";
 import {
   CARD_TYPE, DEFAULT_ICONS, READOUT_LAYOUTS, VEHICLE_PHOTOS, configWithDefaults, describeFlow, entityIds, numberFormat, starterConfig,
   sunlightStrength,
-} from "./flow-model.js?v=6";
+} from "./flow-model.js?v=7";
 
-const routes = {
-  solar: "M 286 179 L 380 176 Q 402 175 402 198 V 246 Q 402 256 412 256 H 421 V 274",
-  grid: "M 421 275 H 444 Q 453 275 453 266 V 247 Q 453 238 463 238 H 811 Q 825 238 825 253 V 311",
-  battery: "M 421 295 V 338",
-  home: "M 410 284 H 380 Q 368 284 368 294 V 335 Q 368 346 357 346 H 224",
+const artworkLayouts = {
+  garage: {
+    directory: new URL("./", import.meta.url),
+    routes: {
+      solar: "M 286 179 L 380 176 Q 402 175 402 198 V 246 Q 402 256 412 256 H 421 V 274",
+      grid: "M 421 275 H 444 Q 453 275 453 266 V 247 Q 453 238 463 238 H 811 Q 825 238 825 253 V 311",
+      battery: "M 421 295 V 338",
+      home: "M 410 284 H 380 Q 368 284 368 294 V 335 Q 368 346 357 346 H 224",
+    },
+    cables: [
+      { start: [635, 351], end: [620, 374], path: "M 635 351 C 633 361 643 386 630 387 Q 624 386 620 374" },
+      { start: [653, 351], end: [672, 374], path: "M 653 351 C 655 361 647 387 661 388 Q 669 387 672 374" },
+    ],
+  },
+  driveway: {
+    directory: new URL("/local/house-power-flow-driveway/", document.baseURI),
+    routes: {
+      solar: "M 696 186 L 735 194 Q 748 197 743 211 L 672 257 Q 663 263 663 276 V 302",
+      grid: "M 668 312 H 725 Q 736 312 736 300 V 282 Q 736 270 750 270 H 790",
+      battery: "M 663 333 V 377 Q 663 396 677 396 H 697 V 364",
+      home: "M 654 321 H 608 Q 596 321 590 330 L 575 348 Q 568 356 554 356 H 457",
+    },
+    cables: [
+      { start: [185, 347], end: [69, 468], path: "M 185 347 C 182 370 174 373 148 372 H 88 C 61 374 40 381 34 403 L 35 449 Q 34 469 48 475 Q 59 477 69 468" },
+      { start: [193, 347], end: [231, 355], path: "M 193 347 C 193 378 210 385 222 375 Q 228 369 231 355" },
+    ],
+  },
 };
-const carCables = [
-  { start: 635, end: 620, path: "M 635 351 C 633 361 643 386 630 387 Q 624 386 620 374" },
-  { start: 653, end: 672, path: "M 653 351 C 655 361 647 387 661 388 Q 669 387 672 374" },
-];
-const imageURL = new URL("./house.webp", import.meta.url).href;
+for (const artwork of Object.values(artworkLayouts)) {
+  artwork.house = new URL("house.webp", artwork.directory).href;
+  artwork.vehicles = Object.fromEntries(Object.keys(VEHICLE_PHOTOS).map((photo) => [
+    photo, new URL(`${photo}.webp`, artwork.directory).href,
+  ]));
+}
 const sunlightURL = new URL("./solar-sunbeams.webp?v=4", import.meta.url).href;
 const chargerURL = new URL("./garage-charger.webp", import.meta.url).href;
-const vehicleURLs = Object.fromEntries(Object.keys(VEHICLE_PHOTOS).map((photo) => [
-  photo, new URL(`./${photo}.webp`, import.meta.url).href,
-]));
 const names = { solar: "Solar", grid: "Grid", home: "Home", battery: "Battery" };
 const detailMarkup = '<span class="detail" hidden></span>';
 const modeMarkup = '<span class="mode" hidden></span>';
@@ -62,27 +82,29 @@ cardTemplate.innerHTML = `
   <style>${cardStyles}</style>
   <ha-card>
     <div class="readouts top">${READOUT_LAYOUTS.home_left.top.map(readoutMarkup).join("")}</div>
-    <div class="scene">
-      <img class="house-art" src="${imageURL}" width="1200" height="800" alt="" decoding="async">
-      <div class="sunlight" hidden aria-hidden="true">
-        <img class="sun-rays" alt="" decoding="async">
-        <span class="lit-panels"></span>
+    <div class="scene" data-artwork="garage">
+      <div class="artboard">
+        <img class="house-art" src="${artworkLayouts.garage.house}" width="1200" height="800" alt="" decoding="async">
+        <div class="sunlight" hidden aria-hidden="true">
+          <img class="sun-rays" alt="" decoding="async">
+          <span class="lit-panels"></span>
+        </div>
+        <img class="wall-charger" src="${chargerURL}" alt="" decoding="async">
+        <svg class="overlay flow-overlay" viewBox="0 0 900 600" preserveAspectRatio="none" aria-hidden="true">
+          <defs>${Object.keys(artworkLayouts.garage.routes).map(markerMarkup).join("")}</defs>
+          <g class="routes">${Object.entries(artworkLayouts.garage.routes).map(routeMarkup).join("")}</g>
+        </svg>
+        ${slotMarkup(0)}${slotMarkup(1)}
+        <svg class="overlay garage-cables" viewBox="0 0 900 600" preserveAspectRatio="none" aria-hidden="true">
+          ${artworkLayouts.garage.cables.map(({ path, start, end }, index) => `
+            <g data-cable="${index}" style="display: none">
+              <path class="cable-outline" d="${path}"></path>
+              <path class="cable" d="${path}"></path>
+              <circle class="socket" cx="${start[0]}" cy="${start[1]}" r="3.5"></circle>
+              <circle class="socket" cx="${end[0]}" cy="${end[1]}" r="3.5"></circle>
+            </g>`).join("")}
+        </svg>
       </div>
-      <img class="wall-charger" src="${chargerURL}" alt="" decoding="async">
-      <svg class="overlay flow-overlay" viewBox="0 0 900 600" aria-hidden="true">
-        <defs>${Object.keys(routes).map(markerMarkup).join("")}</defs>
-        <g class="routes">${Object.entries(routes).map(routeMarkup).join("")}</g>
-      </svg>
-      ${slotMarkup(0)}${slotMarkup(1)}
-      <svg class="overlay garage-cables" viewBox="0 0 900 600" aria-hidden="true">
-        ${carCables.map(({ path, start, end }, index) => `
-          <g data-cable="${index}" style="display: none">
-            <path class="cable-outline" d="${path}"></path>
-            <path class="cable" d="${path}"></path>
-            <circle class="socket" cx="${start}" cy="351" r="3.5"></circle>
-            <circle class="socket" cx="${end}" cy="374" r="3.5"></circle>
-          </g>`).join("")}
-      </svg>
     </div>
     <div class="readouts bottom">${READOUT_LAYOUTS.home_left.bottom.map(readoutMarkup).join("")}</div>
     <div class="load-strip" role="group" aria-label="Largest active circuits" hidden></div>
@@ -215,6 +237,10 @@ class HousePowerFlow extends HTMLElement {
   #vehicles;
   #cables;
   #sunlight;
+  #scene;
+  #houseArt;
+  #artwork = "garage";
+  #requestedArtwork = "garage";
 
   constructor() {
     super();
@@ -226,6 +252,13 @@ class HousePowerFlow extends HTMLElement {
     this.#vehicles = [...this.shadowRoot.querySelectorAll(".vehicle")];
     this.#cables = [...this.shadowRoot.querySelectorAll("[data-cable]")];
     this.#sunlight = this.shadowRoot.querySelector(".sunlight");
+    this.#scene = this.shadowRoot.querySelector(".scene");
+    this.#houseArt = this.#scene.querySelector(".house-art");
+    this.#houseArt.addEventListener("error", () => {
+      if (this.#artwork !== "driveway") return;
+      this.#setArtwork("garage");
+      this.#refresh(true);
+    });
     this.shadowRoot.addEventListener("click", (event) => {
       const button = event.target.closest("button");
       if (button?.dataset.reading === "home") {
@@ -244,7 +277,7 @@ class HousePowerFlow extends HTMLElement {
   }
 
   static async getConfigElement() {
-    await import("./card-editor.js?v=6");
+    await import("./card-editor.js?v=7");
     return document.createElement("house-power-flow-editor");
   }
 
@@ -287,9 +320,13 @@ class HousePowerFlow extends HTMLElement {
       const [left, right] = layout[position].map((key) => this.#readouts[key]);
       if (row.firstElementChild !== left || row.lastElementChild !== right) row.append(left, right);
     }
-    const scene = this.shadowRoot.querySelector(".scene");
-    scene.dataset.motion = this.#config.motion;
-    scene.dataset.glow = String(this.#config.show_flow_glow);
+    this.#scene.dataset.motion = this.#config.motion;
+    this.#scene.dataset.glow = String(this.#config.show_flow_glow);
+    this.#scene.dataset.narrowArtwork = this.#config.narrow_artwork;
+    if (this.#requestedArtwork !== this.#config.house_artwork) {
+      this.#requestedArtwork = this.#config.house_artwork;
+      this.#setArtwork(this.#requestedArtwork);
+    }
     for (const [key, button] of Object.entries(this.#readouts)) {
       setIcon(button.querySelector(".readout-icon"), this.#config[`${key}_icon`] || DEFAULT_ICONS[key]);
     }
@@ -299,6 +336,26 @@ class HousePowerFlow extends HTMLElement {
   set hass(value) {
     this.#hass = value;
     this.#scheduleRefresh();
+  }
+
+  #setArtwork(key) {
+    const artwork = artworkLayouts[key];
+    this.#artwork = key;
+    this.#scene.dataset.artwork = key;
+    this.shadowRoot.querySelector("ha-card").dataset.artwork = key;
+    this.#houseArt.src = artwork.house;
+    for (const [route, path] of Object.entries(artwork.routes)) {
+      for (const layer of this.#paths[route].querySelectorAll("path")) layer.setAttribute("d", path);
+    }
+    this.#cables.forEach((cable, index) => {
+      const { path, start, end } = artwork.cables[index];
+      for (const layer of cable.querySelectorAll("path")) layer.setAttribute("d", path);
+      const sockets = cable.querySelectorAll("circle");
+      [start, end].forEach(([x, y], point) => {
+        sockets[point].setAttribute("cx", x);
+        sockets[point].setAttribute("cy", y);
+      });
+    });
   }
 
   #setInView(visible) {
@@ -348,7 +405,8 @@ class HousePowerFlow extends HTMLElement {
       this.#cables[index].style.display = plugged ? "" : "none";
       if (!car?.present) return;
       const photo = button.querySelector(".car-photo");
-      if (photo.src !== vehicleURLs[car.photo]) photo.src = vehicleURLs[car.photo];
+      const photoURL = artworkLayouts[this.#artwork].vehicles[car.photo];
+      if (photo.src !== photoURL) photo.src = photoURL;
       const charge = button.querySelector(".car-charge");
       const percentage = car.soc === null ? "" : `${this.#format.decimal(Math.round(car.soc))}%`;
       charge.hidden = !percentage;

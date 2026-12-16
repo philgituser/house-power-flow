@@ -44,6 +44,8 @@ export const cardStyles = String.raw`
   }
   .readouts.top { padding-top: 13px; margin-bottom: max(-13cqi, -70px); }
   .readouts.bottom { margin-top: max(-12cqi, -66px); }
+  ha-card[data-artwork="driveway"] .readouts.top { margin-bottom: max(-6cqi, -45px); }
+  ha-card[data-artwork="driveway"] .readouts.bottom { margin-top: max(-4cqi, -38px); }
   .readout {
     position: relative;
     display: grid;
@@ -158,7 +160,12 @@ export const cardStyles = String.raw`
   }
   [data-show-readout-icons="false"] .readout-icon,
   [data-show-circuit-icons="false"] .circuit ha-icon { display: none; }
-  .scene { position: relative; aspect-ratio: 3 / 2; }
+  .scene { position: relative; overflow: hidden; isolation: isolate; }
+  .artboard { position: relative; width: 100%; aspect-ratio: 3 / 2; }
+  .scene[data-artwork="driveway"] .artboard { aspect-ratio: 2 / 1; }
+  @container (max-width: 520px) {
+    .scene[data-artwork="driveway"][data-narrow-artwork="crop"] .artboard { width: min(120%, 520px); }
+  }
   .house-art, .overlay {
     display: block;
     position: absolute;
@@ -169,6 +176,9 @@ export const cardStyles = String.raw`
   .house-art {
     object-fit: cover;
     mask-image: linear-gradient(transparent, #000 12% 81%, transparent 100%);
+  }
+  [data-artwork="driveway"] .house-art {
+    mask-image: linear-gradient(transparent, #0003 10%, #000 26% 83%, transparent 100%);
   }
   .sunlight {
     position: absolute;
@@ -192,6 +202,11 @@ export const cardStyles = String.raw`
     clip-path: polygon(16% 36.5%, 23.6% 25.3%, 47.6% 23.5%, 43.8% 35.3%);
     mix-blend-mode: screen;
   }
+  [data-artwork="driveway"] .sun-rays { left: 48%; top: 0; width: 41%; }
+  [data-artwork="driveway"] .lit-panels {
+    background: radial-gradient(ellipse 24% 17% at 76% 31%, #ffebbc9e, #ffdc9930 52%, transparent);
+    clip-path: polygon(61% 25.8%, 87.5% 30.4%, 94.5% 37.5%, 71.5% 35.4%);
+  }
   .wall-charger {
     position: absolute;
     top: 50.3%;
@@ -202,6 +217,7 @@ export const cardStyles = String.raw`
     filter: drop-shadow(1px 2px 2px #21190f);
     pointer-events: none;
   }
+  [data-artwork="driveway"] .wall-charger { top: 51.7%; left: 21%; width: 2.3%; }
   .overlay { pointer-events: none; }
   .route {
     color: #7e8da4;
@@ -258,6 +274,9 @@ export const cardStyles = String.raw`
   }
   .vehicle[data-bay="0"] { left: 62.5%; }
   .vehicle[data-bay="1"] { left: 80.5%; }
+  [data-artwork="driveway"] .vehicle[data-bay="0"] { left: 17%; top: 89%; width: 27%; z-index: 1; }
+  [data-artwork="driveway"] .vehicle[data-bay="1"] { left: 32%; top: 67%; width: 17.5%; }
+  [data-artwork="driveway"] .garage-cables { z-index: 2; }
   .vehicle::before {
     content: "";
     position: absolute;
