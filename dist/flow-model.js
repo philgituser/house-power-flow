@@ -1,0 +1,204 @@
+export const CARD_TYPE = "house-power-flow";
+export const DEFAULT_IDLE_WATTS = 100;
+export const DEFAULT_SOLAR_PEAK_KW = 8;
+export const DEFAULT_ICONS = {
+  solar: "mdi:solar-panel-large",
+  grid: "mdi:transmission-tower",
+  battery: "mdi:home-battery-outline",
+  home: "mdi:home-outline",
+  circuit: "mdi:flash",
+};
+export const VEHICLE_PHOTOS = {
+  "red-model-y": "Red Tesla Model Y",
+  "white-model-3": "White Tesla Model 3",
+};
+
+export function defaultVehiclePhoto(bay) {
+  return bay === 0 ? "red-model-y" : "white-model-3";
+}
+
+const circuitDefaults = [
+  { name: "Cars", icon: "mdi:car-electric", color: "#b6dc85", secondary_kind: "energy" },
+  { name: "UPS", icon: "mdi:power-plug-battery", color: "#d8aff7", secondary_kind: "percent" },
+  { name: "Cooking", icon: "mdi:stove", color: "#f4b281" },
+  { name: "AC", icon: "mdi:air-conditioner", color: "#8fcdfc" },
+  { name: "Hot water", icon: "mdi:water-boiler", color: "#ff9d8c", secondary_kind: "energy" },
+  { name: "Kitchen", icon: "mdi:silverware-fork-knife", color: "#f0add2" },
+  { name: "Pool filter", icon: "mdi:pool", color: "#8ed8dc" },
+];
+
+export function starterConfig() {
+  return {
+    battery_positive_discharges: true,
+    motion: "animated",
+    idle_watts: DEFAULT_IDLE_WATTS,
+    show_idle_header: false,
+    show_readout_icons: true,
+    show_circuit_icons: true,
+    show_sunlight: true,
+    solar_peak_kw: DEFAULT_SOLAR_PEAK_KW,
+    show_flow_glow: true,
+    top_right: "home",
+    circuits: circuitDefaults.map((circuit) => ({ ...circuit })),
+    cars: [
+      { name: "Model Y", photo: "red-model-y" },
+      { name: "Model 3", photo: "white-model-3" },
+    ],
+  };
+}
+
+export function configWithDefaults(config) {
+  const idleWatts = config.idle_watts;
+  const solarPeak = config.solar_peak_kw;
+  return {
+    ...config,
+    idle_watts: Number.isFinite(idleWatts) && idleWatts >= 0 ? idleWatts : DEFAULT_IDLE_WATTS,
+    show_idle_header: config.show_idle_header === true,
+    show_readout_icons: config.show_readout_icons !== false,
+    show_circuit_icons: config.show_circuit_icons !== false,
+    show_sunlight: config.show_sunlight !== false,
+    solar_peak_kw: Number.isFinite(solarPeak) && solarPeak >= 1 ? solarPeak : DEFAULT_SOLAR_PEAK_KW,
+    show_flow_glow: config.show_flow_glow !== false,
+    top_right: config.top_right === "grid" ? "grid" : "home",
+    battery_positive_discharges: config.battery_positive_discharges !== false,
+    motion: ["animated", "static", "hidden"].includes(config.motion) ? config.motion : "animated",
+    circuits: Array.isArray(config.circuits) ? config.circuits.filter(Boolean) : [],
+    cars: Array.isArray(config.cars) ? config.cars.filter(Boolean).slice(0, 2) : [],
+  };
+}
+
+export function sunlightStrength(watts, peakKw) {
+  if (!Number.isFinite(watts) || watts <= 0) return 0;
+  const peakWatts = peakKw * 1000;
+  if (watts >= peakWatts) return 1;
+  if (watts < 1000) return 0.07 + 0.15 * (watts / 1000);
+  return 0.22 + 0.78 * ((watts - 1000) / (peakWatts - 1000));
+}
+
+export function entityIds(config) {
+  return [...new Set([
+    config.solar, config.solar_today, config.grid_import, config.grid_export, config.grid_today,
+    config.battery, config.battery_soc, config.home, config.home_today,
+    ...config.circuits.flatMap(({ entity, secondary }) => [entity, secondary]),
+    ...config.cars.flatMap(({ tracker, cable }) => [tracker, cable]),
+  ].filter(Boolean))];
+}
+
+const powerUnits = { "": 1, mw: 0.001, w: 1, kw: 1000, gw: 1e9 };
+const energyUnits = { wh: 0.001, kwh: 1, mwh: 1000 };
+
+function unitOf(state) {
+  return state?.attributes?.unit_of_measurement?.trim() ?? "";
+}
+
+function numericState(state) {
+  if (typeof state?.state !== "string" || !state.state.trim()) return null;
+  const value = Number(state.state);
+  return Number.isFinite(value) ? value : null;
+}
+
+function power(state) {
+  const value = numericState(state);
+  const unit = unitOf(state);
+  const factor = unit === "MW" ? 1e6 : powerUnits[unit.toLowerCase()];
+  return value === null || !Number.isFinite(factor) ? null : value * factor;
+}
+
+function positive(value) {
+  return value === null ? null : Math.max(0, value);
+}
+
+export function numberFormat(locale) {
+  const whole = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+  const decimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  const tenth = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return {
+    decimal: decimal.format,
+    tenth: tenth.format,
+    power(value) {
+      if (value === null) return "—";
+      const magnitude = Math.abs(value);
+      return Math.round(magnitude) >= 1000
+        ? `${tenth.format(magnitude / 1000)} kW`
+        : `${whole.format(magnitude)} W`;
+    },
+  };
+}
+
+function secondary(state, kind, format, assumeWattHours = false) {
+  const value = numericState(state);
+  if (value === null) return "";
+  const unit = unitOf(state);
+  if (kind === "percent") return `${format.decimal(value)}%`;
+  if (kind === "battery_percent") return `${format.tenth(value)}%`;
+  if (kind === "energy") {
+    const factor = energyUnits[unit.toLowerCase()] ?? (!unit && assumeWattHours ? 0.001 : undefined);
+    if (factor !== undefined) return `${format.decimal(value * factor)} kWh`;
+    if (!unit) return `${format.decimal(value)} kWh`;
+  }
+  return unit ? `${format.decimal(value)} ${unit}` : format.decimal(value);
+}
+
+function describeCircuit(circuit, states, format, idleWatts) {
+  const state = states[circuit.entity];
+  const watts = power(state);
+  return {
+    ...circuit,
+    name: circuit.name || state?.attributes?.friendly_name || circuit.entity,
+    icon: circuit.icon || DEFAULT_ICONS.circuit,
+    watts,
+    value: watts === null || watts >= 0 ? format.power(watts) : `−${format.power(watts)}`,
+    detail: secondary(states[circuit.secondary], circuit.secondary_kind, format, /_wh$/i.test(circuit.secondary ?? "")),
+    idle: watts !== null && (watts === 0 || Math.abs(watts) < idleWatts),
+  };
+}
+
+export function describeFlow(config, states, format) {
+  const solar = config.solar ? positive(power(states[config.solar])) : 0;
+  const gridImport = config.grid_import ? positive(power(states[config.grid_import])) : 0;
+  const gridExport = config.grid_export ? positive(power(states[config.grid_export])) : 0;
+  const rawBattery = config.battery ? power(states[config.battery]) : 0;
+  const battery = rawBattery === null ? null : rawBattery * (config.battery_positive_discharges ? 1 : -1);
+  const netGrid = gridImport === null || gridExport === null ? null : gridImport - gridExport;
+  const grid = netGrid !== null && Math.abs(netGrid) < 50 ? 0 : netGrid;
+  const hasSupply = config.solar || config.battery || config.grid_import || config.grid_export;
+  const canBalance = hasSupply && [solar, netGrid, battery].every((value) => value !== null);
+  const home = config.home
+    ? positive(power(states[config.home]))
+    : canBalance ? Math.max(0, solar + netGrid + battery) : null;
+  const batteryMode = battery === null ? "" : battery > 0 ? "Discharging" : battery < 0 ? "Charging" : "Idle";
+  const gridMode = grid === null ? "" : grid > 0 ? "Importing" : grid < 0 ? "Exporting" : "";
+  const daily = (id) => {
+    const value = secondary(states[id], "energy", format);
+    return value ? `${value} today` : "";
+  };
+  const circuits = config.circuits
+    .filter(({ entity }) => entity)
+    .map((circuit) => describeCircuit(circuit, states, format, config.idle_watts));
+  const active = circuits
+    .filter(({ watts, idle }) => watts !== null && !idle)
+    .sort((left, right) => Math.abs(right.watts) - Math.abs(left.watts));
+  return {
+    readings: {
+      solar: { watts: config.solar ? solar : null, detail: daily(config.solar_today), entity: config.solar },
+      grid: { watts: config.grid_import || config.grid_export ? grid : null, detail: daily(config.grid_today), mode: gridMode, entity: grid < 0 ? (config.grid_export || config.grid_import) : (config.grid_import || config.grid_export) },
+      battery: { watts: config.battery ? battery : null, detail: secondary(states[config.battery_soc], "battery_percent", format), mode: config.battery ? batteryMode : "", entity: config.battery || config.battery_soc },
+      home: { watts: home, detail: daily(config.home_today) },
+    },
+    active,
+    idle: circuits.filter(({ idle }) => idle),
+    unavailable: circuits.filter(({ watts }) => watts === null),
+    cars: config.cars.map((car, index) => {
+      const tracker = states[car.tracker];
+      const photo = Object.hasOwn(VEHICLE_PHOTOS, car.photo) ? car.photo : defaultVehiclePhoto(index);
+      return {
+        present: tracker?.state === "home",
+        plugged: states[car.cable]?.state === "on",
+        name: car.name || tracker?.attributes?.friendly_name || VEHICLE_PHOTOS[photo],
+        photo,
+        tracker: car.tracker,
+        cable: car.cable,
+      };
+    }),
+  };
+}

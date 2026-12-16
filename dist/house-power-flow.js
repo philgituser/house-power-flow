@@ -1,0 +1,345 @@
+import { cardStyles } from "./card-styles.js?v=3";
+import {
+  CARD_TYPE, DEFAULT_ICONS, VEHICLE_PHOTOS, configWithDefaults, describeFlow, entityIds, numberFormat, starterConfig,
+  sunlightStrength,
+} from "./flow-model.js?v=3";
+
+const routes = {
+  solar: "M 295 188 H 382 Q 402 188 402 207 V 246 Q 402 256 412 256 H 421 V 274",
+  grid: "M 421 275 H 444 Q 453 275 453 266 V 247 Q 453 238 463 238 H 811 Q 825 238 825 253 V 311",
+  battery: "M 421 295 V 338",
+  home: "M 410 284 H 380 Q 368 284 368 294 V 335 Q 368 346 357 346 H 224",
+};
+const carCables = [
+  { start: 635, end: 620, path: "M 635 351 C 633 361 643 386 630 387 Q 624 386 620 374" },
+  { start: 653, end: 672, path: "M 653 351 C 655 361 647 387 661 388 Q 669 387 672 374" },
+];
+const imageURL = new URL("./house.webp", import.meta.url).href;
+const sunlightURL = new URL("./solar-sunbeams.webp", import.meta.url).href;
+const chargerURL = new URL("./garage-charger.webp", import.meta.url).href;
+const vehicleURLs = Object.fromEntries(Object.keys(VEHICLE_PHOTOS).map((photo) => [
+  photo, new URL(`./${photo}.webp`, import.meta.url).href,
+]));
+const names = { solar: "Solar", grid: "Grid", home: "Home", battery: "SigenStor" };
+const detailMarkup = '<span class="detail" hidden></span>';
+const modeMarkup = '<span class="mode" hidden></span>';
+const separatorMarkup = '<span class="separator" aria-hidden="true" hidden>·</span>';
+const readoutMarkup = (key) => `
+  <button class="readout" type="button" data-reading="${key}" ${key === "home" ? 'aria-controls="circuits" aria-expanded="false"' : ""}>
+    <span class="readout-name">
+      <ha-icon class="readout-icon" aria-hidden="true"></ha-icon>
+      <span>${names[key]}</span>
+      ${key === "home" ? '<span class="expand" aria-hidden="true"></span>' : ""}
+    </span>
+    <strong class="readout-value">—</strong>
+    <span class="subline" hidden>
+      ${key === "battery" ? detailMarkup + separatorMarkup + modeMarkup : modeMarkup + separatorMarkup + detailMarkup}
+    </span>
+  </button>`;
+const routeMarkup = ([key, path]) => `
+  <g class="route" data-route="${key}">
+    <path class="halo" d="${path}"></path>
+    <path class="base" d="${path}"></path>
+    <path class="pulse" d="${path}" pathLength="100"></path>
+  </g>`;
+const markerMarkup = (key) => `
+  <marker id="arrow-${key}" viewBox="0 0 8 8" markerWidth="3" markerHeight="3" refX="7" refY="4" orient="auto-start-reverse">
+    <path d="M 0 0 L 8 4 L 0 8 Z" fill="var(--${key})"></path>
+  </marker>`;
+const slotMarkup = (index) => `
+  <button class="vehicle" type="button" data-bay="${index}" hidden>
+    <img class="car-photo" alt="" decoding="async">
+  </button>`;
+
+const cardTemplate = document.createElement("template");
+cardTemplate.innerHTML = `
+  <style>${cardStyles}</style>
+  <ha-card>
+    <div class="readouts top">${readoutMarkup("solar")}${readoutMarkup("home")}</div>
+    <div class="scene">
+      <img class="house-art" src="${imageURL}" width="1200" height="800" alt="" decoding="async">
+      <div class="sunlight" hidden aria-hidden="true">
+        <img class="sun-rays" alt="" decoding="async">
+        <span class="lit-panels"></span>
+      </div>
+      <img class="wall-charger" src="${chargerURL}" alt="" decoding="async">
+      <svg class="overlay flow-overlay" viewBox="0 0 900 600" aria-hidden="true">
+        <defs>${Object.keys(routes).map(markerMarkup).join("")}</defs>
+        <g class="routes">${Object.entries(routes).map(routeMarkup).join("")}</g>
+      </svg>
+      ${slotMarkup(0)}${slotMarkup(1)}
+      <svg class="overlay garage-cables" viewBox="0 0 900 600" aria-hidden="true">
+        ${carCables.map(({ path, start, end }, index) => `
+          <g data-cable="${index}" style="display: none">
+            <path class="cable-outline" d="${path}"></path>
+            <path class="cable" d="${path}"></path>
+            <circle class="socket" cx="${start}" cy="351" r="3.5"></circle>
+            <circle class="socket" cx="${end}" cy="374" r="3.5"></circle>
+          </g>`).join("")}
+      </svg>
+    </div>
+    <div class="readouts bottom">${readoutMarkup("battery")}${readoutMarkup("grid")}</div>
+    <div class="load-strip" aria-label="Largest active circuits" hidden></div>
+    <section id="circuits" class="circuit-pane" aria-labelledby="circuits-title" hidden>
+      <h2 id="circuits-title">Home circuits</h2>
+      <div class="circuit-list" data-list="active"></div>
+      <h3 class="idle-heading" hidden></h3>
+      <div class="circuit-list" data-list="idle"></div>
+      <div class="circuit-list" data-list="unavailable"></div>
+      <p class="empty" hidden>No circuits configured</p>
+    </section>
+    <div class="card-end" hidden></div>
+  </ha-card>`;
+
+const circuitTemplate = document.createElement("template");
+circuitTemplate.innerHTML = `
+  <button class="circuit" type="button">
+    <ha-icon aria-hidden="true"></ha-icon>
+    <span class="circuit-info"><span class="name"></span><small hidden></small></span>
+    <strong class="circuit-watts"></strong>
+  </button>`;
+
+function setText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
+}
+
+function setIcon(element, icon) {
+  if (element.getAttribute("icon") !== icon) element.setAttribute("icon", icon);
+}
+
+function setColor(element, property, color, fallback) {
+  const desired = color && CSS.supports("color", color) ? color : fallback;
+  if (element.style.getPropertyValue(property) !== desired) element.style.setProperty(property, desired);
+}
+
+function updateReadout(button, reading, format) {
+  const subline = button.querySelector(".subline");
+  const detail = subline.querySelector(".detail");
+  const mode = subline.querySelector(".mode");
+  setText(button.querySelector(".readout-value"), format.power(reading.watts));
+  setText(detail, reading.detail);
+  setText(mode, reading.mode ?? "");
+  detail.hidden = !reading.detail;
+  mode.hidden = !reading.mode;
+  subline.querySelector(".separator").hidden = detail.hidden || mode.hidden;
+  subline.hidden = detail.hidden && mode.hidden;
+  if (button.dataset.reading !== "home") {
+    button.dataset.entity = reading.entity ?? "";
+    button.disabled = !reading.entity;
+  }
+}
+
+function updateRoute(route, watts, direction) {
+  const active = watts !== null && Math.abs(watts) >= 1;
+  const next = active ? direction : undefined;
+  if (route.dataset.direction === next) return;
+  const base = route.querySelector(".base");
+  base.removeAttribute("marker-start");
+  base.removeAttribute("marker-end");
+  if (active) {
+    route.dataset.direction = next;
+    base.setAttribute(next === "reverse" ? "marker-start" : "marker-end", `url(#arrow-${route.dataset.route})`);
+  } else {
+    delete route.dataset.direction;
+  }
+}
+
+function updateCircuits(list, circuits, status, showDetail) {
+  const remaining = new Map(Array.from(list.children, (row) => [row.dataset.key, row]));
+  const occurrences = new Map();
+  circuits.forEach((circuit, index) => {
+    const occurrence = occurrences.get(circuit.entity) ?? 0;
+    occurrences.set(circuit.entity, occurrence + 1);
+    const key = `${circuit.entity}:${occurrence}`;
+    const row = remaining.get(key) ?? circuitTemplate.content.firstElementChild.cloneNode(true);
+    remaining.delete(key);
+    row.dataset.key = key;
+    row.dataset.entity = circuit.entity;
+    row.dataset.state = status;
+    row.title = circuit.name;
+    setColor(row, "--circuit-color", circuit.color, "#a1c9f2");
+    setIcon(row.querySelector("ha-icon"), circuit.icon);
+    setText(row.querySelector(".name"), circuit.name);
+    setText(row.querySelector(".circuit-watts"), circuit.value);
+    const detail = row.querySelector("small");
+    setText(detail, circuit.detail);
+    detail.hidden = !showDetail || !circuit.detail;
+    if (list.children[index] !== row) list.insertBefore(row, list.children[index] ?? null);
+  });
+  remaining.forEach((row) => row.remove());
+}
+
+class HousePowerFlow extends HTMLElement {
+  #config;
+  #hass;
+  #states = [];
+  #watched = [];
+  #language;
+  #format;
+  #view;
+  #expanded = false;
+  #observer;
+  #readouts;
+  #paths;
+  #vehicles;
+  #cables;
+  #sunlight;
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" }).append(cardTemplate.content.cloneNode(true));
+    this.#readouts = Object.fromEntries([...this.shadowRoot.querySelectorAll(".readout")]
+      .map((button) => [button.dataset.reading, button]));
+    this.#paths = Object.fromEntries([...this.shadowRoot.querySelectorAll(".route")]
+      .map((path) => [path.dataset.route, path]));
+    this.#vehicles = [...this.shadowRoot.querySelectorAll(".vehicle")];
+    this.#cables = [...this.shadowRoot.querySelectorAll("[data-cable]")];
+    this.#sunlight = this.shadowRoot.querySelector(".sunlight");
+    this.shadowRoot.addEventListener("click", (event) => {
+      const button = event.target.closest("button");
+      if (button?.dataset.reading === "home") {
+        this.#expanded = !this.#expanded;
+        this.#updateCircuits();
+      } else if (button?.dataset.entity) {
+        this.dispatchEvent(new CustomEvent("hass-more-info", {
+          detail: { entityId: button.dataset.entity }, bubbles: true, composed: true,
+        }));
+      }
+    });
+  }
+
+  static getStubConfig() {
+    return starterConfig();
+  }
+
+  static async getConfigElement() {
+    await import("./card-editor.js?v=3");
+    return document.createElement("house-power-flow-editor");
+  }
+
+  getCardSize() {
+    return this.#expanded ? 8 : 5;
+  }
+
+  getGridOptions() {
+    return { columns: 12, rows: "auto", min_columns: 6 };
+  }
+
+  connectedCallback() {
+    if (!("IntersectionObserver" in window)) {
+      this.setAttribute("in-view", "");
+      return;
+    }
+    this.#observer = new IntersectionObserver(([entry]) => this.toggleAttribute("in-view", entry.isIntersecting));
+    this.#observer.observe(this);
+  }
+
+  disconnectedCallback() {
+    this.#observer?.disconnect();
+    this.removeAttribute("in-view");
+  }
+
+  setConfig(config) {
+    this.#config = configWithDefaults(config);
+    this.#watched = entityIds(this.#config);
+    const card = this.shadowRoot.querySelector("ha-card");
+    card.dataset.showReadoutIcons = String(this.#config.show_readout_icons);
+    card.dataset.showCircuitIcons = String(this.#config.show_circuit_icons);
+    const upper = this.#readouts[this.#config.top_right];
+    const lower = this.#readouts[this.#config.top_right === "home" ? "grid" : "home"];
+    const top = this.shadowRoot.querySelector(".readouts.top");
+    const bottom = this.shadowRoot.querySelector(".readouts.bottom");
+    if (upper.parentElement !== top) top.append(upper);
+    if (lower.parentElement !== bottom) bottom.append(lower);
+    const scene = this.shadowRoot.querySelector(".scene");
+    scene.dataset.motion = this.#config.motion;
+    scene.dataset.glow = String(this.#config.show_flow_glow);
+    for (const [key, button] of Object.entries(this.#readouts)) {
+      setIcon(button.querySelector(".readout-icon"), this.#config[`${key}_icon`] || DEFAULT_ICONS[key]);
+    }
+    this.#refresh(true);
+  }
+
+  set hass(value) {
+    this.#hass = value;
+    this.#refresh(false);
+  }
+
+  #refresh(force) {
+    if (!this.#config) return;
+    const states = this.#hass?.states ?? {};
+    const locale = this.#hass?.locale?.language || this.#hass?.language || "en";
+    const observed = this.#watched.map((id) => states[id]);
+    if (!force && locale === this.#language && observed.every((state, index) => state === this.#states[index])) return;
+    if (locale !== this.#language) {
+      this.#format = numberFormat(locale);
+      this.#language = locale;
+    }
+    this.#states = observed;
+    this.#view = describeFlow(this.#config, states, this.#format);
+    const { readings, cars } = this.#view;
+    for (const [key, reading] of Object.entries(readings)) {
+      updateReadout(this.#readouts[key], reading, this.#format);
+    }
+    updateRoute(this.#paths.solar, readings.solar.watts, "forward");
+    updateRoute(this.#paths.grid, readings.grid.watts, readings.grid.watts > 0 ? "reverse" : "forward");
+    updateRoute(this.#paths.battery, readings.battery.watts, readings.battery.watts > 0 ? "reverse" : "forward");
+    updateRoute(this.#paths.home, readings.home.watts, "forward");
+    this.#updateSunlight(readings.solar.watts);
+    this.#vehicles.forEach((button, index) => {
+      const car = cars[index];
+      const plugged = car?.present && car.plugged;
+      button.hidden = !car?.present;
+      this.#cables[index].style.display = plugged ? "" : "none";
+      if (!car?.present) return;
+      const photo = button.querySelector(".car-photo");
+      if (photo.src !== vehicleURLs[car.photo]) photo.src = vehicleURLs[car.photo];
+      const status = plugged ? `${car.name} at home · cable connected` : `${car.name} at home`;
+      button.title = status;
+      button.setAttribute("aria-label", status);
+      button.dataset.entity = plugged ? car.cable : car.tracker;
+    });
+    this.#updateCircuits();
+  }
+
+  #updateSunlight(watts) {
+    const strength = this.#config.show_sunlight ? sunlightStrength(watts, this.#config.solar_peak_kw) : 0;
+    this.#sunlight.hidden = strength === 0;
+    if (!strength) return;
+    const rays = this.#sunlight.querySelector(".sun-rays");
+    if (!rays.src) rays.src = sunlightURL;
+    this.#sunlight.style.setProperty("--sun-strength", strength.toFixed(3));
+  }
+
+  #updateCircuits() {
+    if (!this.#view) return;
+    const { active, idle, unavailable } = this.#view;
+    const strip = this.shadowRoot.querySelector(".load-strip");
+    const pane = this.shadowRoot.querySelector(".circuit-pane");
+    strip.hidden = this.#expanded || !active.length;
+    pane.hidden = !this.#expanded;
+    this.shadowRoot.querySelector(".card-end").hidden = !strip.hidden || !pane.hidden;
+    const home = this.#readouts.home;
+    home.setAttribute("aria-expanded", String(this.#expanded));
+    home.setAttribute("aria-label", `Home ${this.#format.power(this.#view.readings.home.watts)}. ${this.#expanded ? "Hide" : "Show"} circuits`);
+    if (!strip.hidden) updateCircuits(strip, active.slice(0, 3), "active", false);
+    if (!this.#expanded) return;
+    const idleHeading = pane.querySelector(".idle-heading");
+    idleHeading.hidden = !this.#config.show_idle_header || !idle.length;
+    setText(idleHeading, `${idle.length} idle ${idle.length === 1 ? "circuit" : "circuits"}`);
+    pane.querySelector(".empty").hidden = Boolean(active.length || idle.length || unavailable.length);
+    for (const [status, circuits] of Object.entries({ active, idle, unavailable })) {
+      updateCircuits(pane.querySelector(`[data-list="${status}"]`), circuits, status, true);
+    }
+  }
+}
+
+if (!customElements.get(CARD_TYPE)) {
+  customElements.define(CARD_TYPE, HousePowerFlow);
+  (window.customCards ??= []).push({
+    type: CARD_TYPE,
+    name: "House Power Flow",
+    description: "Live solar, battery, grid, cars and home circuits.",
+    preview: false,
+  });
+}
