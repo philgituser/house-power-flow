@@ -27,10 +27,7 @@ const inputGroups = [
   ]],
   ["Layout and icons", [
     selectField("readout_layout", "Main readout layout", Object.entries(READOUT_LAYOUTS).map(([key, layout]) => [key, layout.label])),
-    {
-      ...selectField("house_artwork", "House artwork", [["garage", "Original garage"], ["driveway", "Wide driveway"]]),
-      helper: "Wide driveway uses the local artwork pack in /config/www/house-power-flow-driveway/.",
-    },
+    selectField("house_artwork", "House artwork", [["garage", "Original garage"], ["driveway", "Wide driveway"]]),
     {
       ...selectField("narrow_artwork", "Wide driveway on narrow screens", [["crop", "Trim the right edge"], ["fit", "Fit the full image"]]),
       helper: "Trimming keeps the driveway and equipment larger on narrow cards.",

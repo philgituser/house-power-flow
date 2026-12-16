@@ -307,7 +307,7 @@ export const cardStyles = String.raw`
   .vehicle[data-bay="0"] { left: 62.5%; }
   .vehicle[data-bay="1"] { left: 80.5%; }
   [data-artwork="driveway"] .vehicle[data-bay="0"] { left: 15.5%; top: 89%; width: 22.5%; z-index: 3; }
-  [data-artwork="driveway"] .vehicle[data-bay="1"] { left: 30.5%; top: 67%; width: 17.5%; z-index: 2; }
+  [data-artwork="driveway"] .vehicle[data-bay="1"] { left: 30.5%; top: 67%; width: 16.5%; z-index: 2; }
   [data-artwork="driveway"] .garage-cables { z-index: 1; }
   [data-artwork="driveway"] .garage-connectors { z-index: 4; }
   [data-artwork="driveway"] .cable { stroke: #88cbb0; stroke-width: 2.6; }

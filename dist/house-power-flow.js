@@ -1,4 +1,4 @@
-import { cardStyles } from "./card-styles.js?v=9";
+import { cardStyles } from "./card-styles.js?v=10";
 import {
   CARD_TYPE, DEFAULT_ICONS, READOUT_LAYOUTS, VEHICLE_PHOTOS, configWithDefaults, describeFlow, entityIds, numberFormat, starterConfig,
   sunlightStrength,
@@ -6,7 +6,6 @@ import {
 
 const artworkLayouts = {
   garage: {
-    directory: new URL("./", import.meta.url),
     routes: {
       solar: "M 286 179 L 380 176 Q 402 175 402 198 V 246 Q 402 256 412 256 H 421 V 274",
       grid: "M 421 275 H 444 Q 453 275 453 266 V 247 Q 453 238 463 238 H 811 Q 825 238 825 253 V 311",
@@ -19,33 +18,31 @@ const artworkLayouts = {
     ],
   },
   driveway: {
-    directory: new URL("/local/house-power-flow-driveway/", document.baseURI),
     routes: {
-      solar: "M 696 186 L 735 194 Q 748 197 743 211 L 672 257 Q 663 263 663 276 V 302",
+      solar: "M 795 207 L 681 192 Q 668 190 667 203 L 663 246 V 302",
       grid: "M 668 312 H 725 Q 736 312 736 300 V 282 Q 736 270 750 270 H 790",
       battery: "M 663 333 V 377 Q 663 396 677 396 H 697 V 364",
       home: "M 654 321 H 608 Q 596 321 590 330 L 575 348 Q 568 356 554 356 H 457",
     },
     cables: [
       {
-        start: [185, 347], end: [53, 421],
-        path: "M 185 347 C 184 374 184 394 181 416 Q 179 433 163 440 C 125 455 67 463 46 481 Q 41 486 43 477",
-        connector: "M 43 477 C 39 455 46 443 53 421",
+        start: [185, 347],
+        path: "M 185 347 C 186 365 187 384 193 399 Q 200 414 190 426",
       },
       {
-        start: [193, 347], end: [219, 370],
-        path: "M 193 347 C 194 365 191 385 193 402 Q 193 414 204 410 Q 212 408 213 400",
-        connector: "M 213 400 Q 212 385 219 370",
+        start: [193, 347], end: [228, 317],
+        path: "M 193 347 C 193 369 193 392 199 406 Q 203 413 211 410",
+        connector: "M 211 410 C 228 404 215 355 228 317",
       },
     ],
   },
 };
 for (const [key, artwork] of Object.entries(artworkLayouts)) {
-  artwork.house = new URL("house.webp", artwork.directory).href;
-  artwork.vehicles = Object.fromEntries(Object.keys(VEHICLE_PHOTOS).map((photo) => {
-    const revision = key === "driveway" && photo === "red-model-y" ? "?v=2" : "";
-    return [photo, new URL(`${photo}.webp${revision}`, artwork.directory).href];
-  }));
+  const prefix = key === "driveway" ? "driveway-" : "";
+  artwork.house = new URL(`${prefix}house.webp`, import.meta.url).href;
+  artwork.vehicles = Object.fromEntries(Object.keys(VEHICLE_PHOTOS).map((photo) => [
+    photo, new URL(`${prefix}${photo}.webp`, import.meta.url).href,
+  ]));
 }
 const sunlightURL = new URL("./solar-sunbeams.webp?v=4", import.meta.url).href;
 const chargerURL = new URL("./garage-charger.webp", import.meta.url).href;
@@ -302,7 +299,7 @@ class HousePowerFlow extends HTMLElement {
   }
 
   static async getConfigElement() {
-    await import("./card-editor.js?v=9");
+    await import("./card-editor.js?v=10");
     return document.createElement("house-power-flow-editor");
   }
 
@@ -375,8 +372,10 @@ class HousePowerFlow extends HTMLElement {
     }
     this.#cables.forEach((cable, index) => {
       const { path, start, end, connector = "" } = artwork.cables[index];
-      [[cable, path, start], [this.#connectors[index], connector, end]].forEach(([segment, geometry, [x, y]]) => {
+      [[cable, path, start], [this.#connectors[index], connector, end]].forEach(([segment, geometry, point]) => {
         for (const layer of segment.querySelectorAll("path")) layer.setAttribute("d", geometry);
+        if (!point) return;
+        const [x, y] = point;
         const socket = segment.querySelector("circle");
         socket.setAttribute("cx", x);
         socket.setAttribute("cy", y);
@@ -429,7 +428,7 @@ class HousePowerFlow extends HTMLElement {
       const plugged = car?.present && car.plugged;
       button.hidden = !car?.present;
       this.#cables[index].style.display = plugged ? "" : "none";
-      this.#connectors[index].style.display = plugged ? "" : "none";
+      this.#connectors[index].style.display = plugged && artworkLayouts[this.#artwork].cables[index].end ? "" : "none";
       if (!car?.present) return;
       const photo = button.querySelector(".car-photo");
       const photoURL = artworkLayouts[this.#artwork].vehicles[car.photo];
