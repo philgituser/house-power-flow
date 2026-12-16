@@ -14,13 +14,15 @@ If you are switching from a manual installation, use `/hacsfiles/house-power-flo
 
 ## Manual installation
 
-Copy the contents of `dist/` into Home Assistant's `/config/www/house-power-flow/` folder, keeping the JavaScript and WebP files together. Register `/local/house-power-flow/house-power-flow.js?v=11` under **Settings → Dashboards → Resources** as a **JavaScript module**, then reload the dashboard. [Home Assistant resource documentation](https://contributors.home-assistant.io/frontend/custom-ui/resources/)
+Copy the contents of `dist/` into Home Assistant's `/config/www/house-power-flow/` folder, keeping the JavaScript and WebP files together. Register `/local/house-power-flow/house-power-flow.js?v=12` under **Settings → Dashboards → Resources** as a **JavaScript module**, then reload the dashboard. [Home Assistant resource documentation](https://contributors.home-assistant.io/frontend/custom-ui/resources/)
 
 ## Wide driveway artwork
 
 The driveway artwork and both car images ship with the card. In **Layout and icons → House artwork**, select **Wide driveway**. The red Model Y faces out in front and the white Model 3 faces into the carport. Cards narrower than 520 px progressively trim the right edge by default. Select **Fit the full image** to keep the entire driveway visible at narrow widths.
 
 At 680 px and wider, **Compact full-width layout** places the readouts beside the driveway and limits the scene height based on the viewport. Turn it off under **Layout and icons** to use the taller full-bleed artwork.
+
+Both scenes have bundled day and night artwork. Under **Layout and icons → Artwork lighting**, **Automatic at sunset** follows Home Assistant's `sun.sun` entity and uses daytime artwork when that entity is unavailable. Choose **Always day** or **Always night** to set the scene manually. [Home Assistant Sun integration](https://www.home-assistant.io/integrations/sun/)
 
 ## Card editor
 

@@ -7,6 +7,11 @@ export const CHARGE_STYLES = {
   battery: "Percentage with battery gauge",
   top: "Full-width top bar",
 };
+export const ARTWORK_LIGHTING = {
+  auto: "Automatic at sunset",
+  day: "Always day",
+  night: "Always night",
+};
 export const READOUT_LAYOUTS = {
   home_left: { label: "Home bottom left · Battery bottom right", top: ["solar", "grid"], bottom: ["home", "battery"] },
   battery_left: { label: "Battery bottom left · Home bottom right", top: ["solar", "grid"], bottom: ["battery", "home"] },
@@ -53,6 +58,7 @@ export function starterConfig() {
     charge_style: "bar",
     readout_layout: "home_left",
     house_artwork: "garage",
+    artwork_lighting: "auto",
     narrow_artwork: "crop",
     compact_wide: true,
     circuits: circuitDefaults.map((circuit) => ({ ...circuit })),
@@ -81,6 +87,7 @@ export function configWithDefaults(config) {
       ? config.readout_layout
       : config.top_right === "home" ? "home_top" : "home_left",
     house_artwork: config.house_artwork === "driveway" ? "driveway" : "garage",
+    artwork_lighting: Object.hasOwn(ARTWORK_LIGHTING, config.artwork_lighting) ? config.artwork_lighting : "auto",
     narrow_artwork: config.narrow_artwork === "fit" ? "fit" : "crop",
     compact_wide: config.compact_wide !== false,
     battery_positive_discharges: config.battery_positive_discharges !== false,

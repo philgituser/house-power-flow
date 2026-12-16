@@ -1,4 +1,4 @@
-import { CARD_TYPE, CHARGE_STYLES, DEFAULT_ICONS, READOUT_LAYOUTS, VEHICLE_PHOTOS, configWithDefaults, defaultVehiclePhoto } from "./flow-model.js?v=11";
+import { ARTWORK_LIGHTING, CARD_TYPE, CHARGE_STYLES, DEFAULT_ICONS, READOUT_LAYOUTS, VEHICLE_PHOTOS, configWithDefaults, defaultVehiclePhoto } from "./flow-model.js?v=12";
 
 const textField = (name, label, helper) => ({ name, label, helper, selector: { text: {} } });
 const entityField = (name, label, domains = ["sensor"], helper) => ({
@@ -28,6 +28,7 @@ const inputGroups = [
   ["Layout and icons", [
     selectField("readout_layout", "Main readout layout", Object.entries(READOUT_LAYOUTS).map(([key, layout]) => [key, layout.label])),
     selectField("house_artwork", "House artwork", [["garage", "Original garage"], ["driveway", "Wide driveway"]]),
+    selectField("artwork_lighting", "Artwork lighting", Object.entries(ARTWORK_LIGHTING)),
     {
       ...selectField("narrow_artwork", "Wide driveway on narrow screens", [["crop", "Trim the right edge"], ["fit", "Fit the full image"]]),
       helper: "Trimming keeps the driveway and equipment larger on narrow cards.",

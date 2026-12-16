@@ -246,6 +246,8 @@ export const cardStyles = String.raw`
   [data-artwork="driveway"] .house-art {
     mask-image: linear-gradient(transparent, #0003 10%, #000 26% 83%, transparent 100%);
   }
+  .scene[data-lighting="dim"] .house-art { filter: brightness(.48) saturate(.74); }
+  .scene:is([data-lighting="night"], [data-lighting="dim"]) .car-photo { filter: brightness(.74) saturate(.87); }
   .sunlight {
     position: absolute;
     inset: 0;

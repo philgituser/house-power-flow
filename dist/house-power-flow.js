@@ -1,8 +1,8 @@
-import { cardStyles } from "./card-styles.js?v=11";
+import { cardStyles } from "./card-styles.js?v=12";
 import {
   CARD_TYPE, DEFAULT_ICONS, READOUT_LAYOUTS, VEHICLE_PHOTOS, configWithDefaults, describeFlow, entityIds, numberFormat, starterConfig,
   sunlightStrength,
-} from "./flow-model.js?v=11";
+} from "./flow-model.js?v=12";
 
 const artworkLayouts = {
   garage: {
@@ -40,6 +40,7 @@ const artworkLayouts = {
 for (const [key, artwork] of Object.entries(artworkLayouts)) {
   const prefix = key === "driveway" ? "driveway-" : "";
   artwork.house = new URL(`${prefix}house.webp`, import.meta.url).href;
+  artwork.nightHouse = new URL(`${prefix}house-night.webp`, import.meta.url).href;
   artwork.vehicles = Object.fromEntries(Object.keys(VEHICLE_PHOTOS).map((photo) => [
     photo, new URL(`${prefix}${photo}.webp`, import.meta.url).href,
   ]));
@@ -100,7 +101,7 @@ cardTemplate.innerHTML = `
       <div class="readouts top">${READOUT_LAYOUTS.home_left.top.map(readoutMarkup).join("")}</div>
       <div class="scene" data-artwork="garage">
         <div class="artboard">
-          <img class="house-art" src="${artworkLayouts.garage.house}" width="1200" height="800" alt="" decoding="async">
+          <img class="house-art" width="1200" height="800" alt="" decoding="async">
           <div class="sunlight" hidden aria-hidden="true">
             <img class="sun-rays" alt="" decoding="async">
             <span class="lit-panels"></span>
@@ -272,6 +273,8 @@ class HousePowerFlow extends HTMLElement {
   #batteryBanner;
   #artwork = "garage";
   #requestedArtwork = "garage";
+  #night = null;
+  #missingNightArtwork = new Set();
 
   constructor() {
     super();
@@ -288,6 +291,11 @@ class HousePowerFlow extends HTMLElement {
     this.#houseArt = this.#scene.querySelector(".house-art");
     this.#batteryBanner = this.shadowRoot.querySelector(".battery-banner");
     this.#houseArt.addEventListener("error", () => {
+      if (this.#houseArt.src === artworkLayouts[this.#artwork].nightHouse) {
+        this.#missingNightArtwork.add(this.#artwork);
+        this.#refresh(true);
+        return;
+      }
       if (this.#artwork !== "driveway") return;
       this.#setArtwork("garage");
       this.#refresh(true);
@@ -310,7 +318,7 @@ class HousePowerFlow extends HTMLElement {
   }
 
   static async getConfigElement() {
-    await import("./card-editor.js?v=11");
+    await import("./card-editor.js?v=12");
     return document.createElement("house-power-flow-editor");
   }
 
@@ -377,7 +385,6 @@ class HousePowerFlow extends HTMLElement {
     this.#artwork = key;
     this.#scene.dataset.artwork = key;
     this.shadowRoot.querySelector("ha-card").dataset.artwork = key;
-    this.#houseArt.src = artwork.house;
     for (const [route, path] of Object.entries(artwork.routes)) {
       for (const layer of this.#paths[route].querySelectorAll("path")) layer.setAttribute("d", path);
     }
@@ -417,8 +424,13 @@ class HousePowerFlow extends HTMLElement {
     if (!this.#config) return;
     const states = this.#hass?.states ?? {};
     const locale = this.#hass?.locale?.language || this.#hass?.language || "en";
+    const lighting = this.#config.artwork_lighting;
+    const night = lighting === "auto" && !this.#hass
+      ? null
+      : lighting === "night" || (lighting === "auto" && states["sun.sun"]?.state === "below_horizon");
     const observed = this.#watched.map((id) => states[id]);
-    if (!force && locale === this.#language && observed.every((state, index) => state === this.#states[index])) return;
+    if (!force && night === this.#night && locale === this.#language && observed.every((state, index) => state === this.#states[index])) return;
+    this.#night = night;
     if (locale !== this.#language) {
       this.#format = numberFormat(locale);
       this.#language = locale;
@@ -434,7 +446,8 @@ class HousePowerFlow extends HTMLElement {
     updateRoute(this.#paths.grid, readings.grid.watts, readings.grid.watts > 0 ? "reverse" : "forward");
     updateRoute(this.#paths.battery, readings.battery.watts, readings.battery.watts > 0 ? "reverse" : "forward");
     updateRoute(this.#paths.home, readings.home.watts, "forward");
-    this.#updateSunlight(readings.solar.watts);
+    this.#updateHouseArt();
+    this.#updateSunlight(night ? 0 : readings.solar.watts);
     this.#vehicles.forEach((button, index) => {
       const car = cars[index];
       const plugged = car?.present && car.plugged;
@@ -463,6 +476,16 @@ class HousePowerFlow extends HTMLElement {
       button.dataset.entity = plugged ? car.cable : car.tracker;
     });
     this.#updateCircuits();
+  }
+
+  #updateHouseArt() {
+    if (this.#night === null) return;
+    const artwork = artworkLayouts[this.#artwork];
+    const nightArt = this.#night && !this.#missingNightArtwork.has(this.#artwork);
+    const lighting = nightArt ? "night" : this.#night ? "dim" : "day";
+    const source = nightArt ? artwork.nightHouse : artwork.house;
+    if (this.#scene.dataset.lighting !== lighting) this.#scene.dataset.lighting = lighting;
+    if (this.#houseArt.src !== source) this.#houseArt.src = source;
   }
 
   #updateBatteryBanner(charge) {
