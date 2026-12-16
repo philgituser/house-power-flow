@@ -1,4 +1,4 @@
-import { CARD_TYPE, CHARGE_STYLES, DEFAULT_ICONS, READOUT_LAYOUTS, VEHICLE_PHOTOS, configWithDefaults, defaultVehiclePhoto } from "./flow-model.js?v=9";
+import { CARD_TYPE, CHARGE_STYLES, DEFAULT_ICONS, READOUT_LAYOUTS, VEHICLE_PHOTOS, configWithDefaults, defaultVehiclePhoto } from "./flow-model.js?v=11";
 
 const textField = (name, label, helper) => ({ name, label, helper, selector: { text: {} } });
 const entityField = (name, label, domains = ["sensor"], helper) => ({

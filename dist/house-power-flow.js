@@ -1,8 +1,8 @@
-import { cardStyles } from "./card-styles.js?v=10";
+import { cardStyles } from "./card-styles.js?v=11";
 import {
   CARD_TYPE, DEFAULT_ICONS, READOUT_LAYOUTS, VEHICLE_PHOTOS, configWithDefaults, describeFlow, entityIds, numberFormat, starterConfig,
   sunlightStrength,
-} from "./flow-model.js?v=9";
+} from "./flow-model.js?v=11";
 
 const artworkLayouts = {
   garage: {
@@ -92,6 +92,10 @@ const cardTemplate = document.createElement("template");
 cardTemplate.innerHTML = `
   <style>${cardStyles}</style>
   <ha-card>
+    <div class="battery-banner" role="meter" aria-label="Battery charge" aria-valuemin="0" aria-valuemax="100" hidden>
+      <span class="battery-banner-label" aria-hidden="true">Battery charge</span>
+      <strong class="battery-banner-percent" aria-hidden="true"></strong>
+    </div>
     <div class="overview">
       <div class="readouts top">${READOUT_LAYOUTS.home_left.top.map(readoutMarkup).join("")}</div>
       <div class="scene" data-artwork="garage">
@@ -172,19 +176,24 @@ function updateReadingDetails(button, reading) {
   subline.hidden = detail.hidden && mode.hidden;
 }
 
+function setChargeFill(element, charge) {
+  const level = Math.max(0, Math.min(100, charge));
+  const fill = `${level}%`;
+  if (element.style.getPropertyValue("--charge-fill") !== fill) element.style.setProperty("--charge-fill", fill);
+  return level;
+}
+
 function updateBatteryCharge(button, { charge, mode }, format) {
   const panel = button.querySelector(".charge-panel");
   const percentage = panel.querySelector(".charge-percent");
   const gauge = panel.querySelector(".charge-gauge");
   const status = panel.querySelector(".mode");
-  const available = charge !== null;
+  const available = charge !== null && panel.dataset.style !== "top";
   setText(percentage, available ? `${format.tenth(charge)}%` : "");
   setText(status, mode);
   percentage.hidden = !available;
   gauge.hidden = !available;
-  if (available) {
-    gauge.style.setProperty("--charge-fill", `${Math.max(0, Math.min(100, charge))}%`);
-  }
+  if (available) setChargeFill(gauge, charge);
   status.hidden = !mode;
   panel.hidden = !available && !mode;
 }
@@ -260,6 +269,7 @@ class HousePowerFlow extends HTMLElement {
   #sunlight;
   #scene;
   #houseArt;
+  #batteryBanner;
   #artwork = "garage";
   #requestedArtwork = "garage";
 
@@ -276,6 +286,7 @@ class HousePowerFlow extends HTMLElement {
     this.#sunlight = this.shadowRoot.querySelector(".sunlight");
     this.#scene = this.shadowRoot.querySelector(".scene");
     this.#houseArt = this.#scene.querySelector(".house-art");
+    this.#batteryBanner = this.shadowRoot.querySelector(".battery-banner");
     this.#houseArt.addEventListener("error", () => {
       if (this.#artwork !== "driveway") return;
       this.#setArtwork("garage");
@@ -299,7 +310,7 @@ class HousePowerFlow extends HTMLElement {
   }
 
   static async getConfigElement() {
-    await import("./card-editor.js?v=10");
+    await import("./card-editor.js?v=11");
     return document.createElement("house-power-flow-editor");
   }
 
@@ -418,6 +429,7 @@ class HousePowerFlow extends HTMLElement {
     for (const [key, reading] of Object.entries(readings)) {
       updateReadout(this.#readouts[key], reading, this.#format);
     }
+    this.#updateBatteryBanner(readings.battery.charge);
     updateRoute(this.#paths.solar, readings.solar.watts, "forward");
     updateRoute(this.#paths.grid, readings.grid.watts, readings.grid.watts > 0 ? "reverse" : "forward");
     updateRoute(this.#paths.battery, readings.battery.watts, readings.battery.watts > 0 ? "reverse" : "forward");
@@ -451,6 +463,16 @@ class HousePowerFlow extends HTMLElement {
       button.dataset.entity = plugged ? car.cable : car.tracker;
     });
     this.#updateCircuits();
+  }
+
+  #updateBatteryBanner(charge) {
+    const banner = this.#batteryBanner;
+    banner.hidden = this.#config.charge_style !== "top" || charge === null;
+    if (banner.hidden) return;
+    const level = setChargeFill(banner, charge);
+    const value = String(level);
+    if (banner.getAttribute("aria-valuenow") !== value) banner.setAttribute("aria-valuenow", value);
+    setText(banner.querySelector(".battery-banner-percent"), `${this.#format.tenth(level)}%`);
   }
 
   #updateSunlight(watts) {

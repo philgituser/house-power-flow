@@ -5,6 +5,7 @@ export const CHARGE_STYLES = {
   bar: "Percentage with level bar",
   number: "Percentage only",
   battery: "Percentage with battery gauge",
+  top: "Full-width top bar",
 };
 export const READOUT_LAYOUTS = {
   home_left: { label: "Home bottom left · Battery bottom right", top: ["solar", "grid"], bottom: ["home", "battery"] },

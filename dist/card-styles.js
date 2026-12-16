@@ -23,6 +23,40 @@ export const cardStyles = String.raw`
     border-radius: var(--ha-card-border-radius, 16px);
     container-type: inline-size;
   }
+  .battery-banner {
+    position: relative;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    overflow: hidden;
+    margin: 8px 13px 0;
+    padding: 3px 12px 4px;
+    border: 1px solid #365149;
+    border-radius: 10px;
+    background: linear-gradient(to right, #214238 var(--charge-fill), #121e30 var(--charge-fill));
+  }
+  .battery-banner::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: linear-gradient(to right, var(--battery) var(--charge-fill), #304157 var(--charge-fill));
+  }
+  .battery-banner-label {
+    color: #e0f3e8;
+    font-size: clamp(.78rem, 3cqi, .91rem);
+    font-weight: 650;
+  }
+  .battery-banner-percent {
+    color: #f7f8fc;
+    font-size: clamp(1.4rem, 5cqi, 1.85rem);
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.025em;
+    line-height: 1;
+    white-space: nowrap;
+  }
   button {
     color: inherit;
     font: inherit;
