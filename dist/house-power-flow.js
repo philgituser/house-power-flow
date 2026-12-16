@@ -1,8 +1,8 @@
-import { cardStyles } from "./card-styles.js?v=4";
+import { cardStyles } from "./card-styles.js?v=5";
 import {
   CARD_TYPE, DEFAULT_ICONS, VEHICLE_PHOTOS, configWithDefaults, describeFlow, entityIds, numberFormat, starterConfig,
   sunlightStrength,
-} from "./flow-model.js?v=4";
+} from "./flow-model.js?v=5";
 
 const routes = {
   solar: "M 286 179 L 380 176 Q 402 175 402 198 V 246 Q 402 256 412 256 H 421 V 274",
@@ -84,7 +84,7 @@ cardTemplate.innerHTML = `
       </svg>
     </div>
     <div class="readouts bottom">${readoutMarkup("battery")}${readoutMarkup("grid")}</div>
-    <div class="load-strip" aria-label="Largest active circuits" hidden></div>
+    <div class="load-strip" role="group" aria-label="Largest active circuits" hidden></div>
     <section id="circuits" class="circuit-pane" aria-labelledby="circuits-title" hidden>
       <h2 id="circuits-title">Home circuits</h2>
       <div class="circuit-list" data-list="active"></div>
@@ -241,7 +241,7 @@ class HousePowerFlow extends HTMLElement {
   }
 
   static async getConfigElement() {
-    await import("./card-editor.js?v=4");
+    await import("./card-editor.js?v=5");
     return document.createElement("house-power-flow-editor");
   }
 
@@ -273,6 +273,7 @@ class HousePowerFlow extends HTMLElement {
     const card = this.shadowRoot.querySelector("ha-card");
     card.dataset.showReadoutIcons = String(this.#config.show_readout_icons);
     card.dataset.showCircuitIcons = String(this.#config.show_circuit_icons);
+    card.dataset.circuitStripStyle = this.#config.circuit_strip_style;
     this.#readouts.battery.querySelector(".charge-panel").dataset.style = this.#config.charge_style;
     const upper = this.#readouts[this.#config.top_right];
     const lower = this.#readouts[this.#config.top_right === "home" ? "grid" : "home"];

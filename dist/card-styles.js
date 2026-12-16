@@ -279,6 +279,11 @@ export const cardStyles = String.raw`
     margin: 8px 12px 12px;
     display: flex;
   }
+  [data-circuit-strip-style="inset"] .load-strip {
+    border: 1px solid var(--edge);
+    border-radius: 11px;
+    background: var(--panel);
+  }
   .load-strip .circuit {
     flex: 1;
     align-items: start;
@@ -289,6 +294,24 @@ export const cardStyles = String.raw`
   .load-strip .name { grid-column: 2; font-size: .69rem; }
   .load-strip .circuit-watts { grid-column: 2; text-align: left; font-size: .89rem; }
   .load-strip ha-icon { grid-row: span 2; --mdc-icon-size: 16px; }
+  [data-circuit-strip-style="inset"] .load-strip .circuit {
+    position: relative;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 7px;
+    row-gap: 3px;
+    min-height: 48px;
+    padding: 7px clamp(6px, 2.1cqi, 11px);
+    border-radius: 9px;
+  }
+  [data-circuit-strip-style="inset"] .load-strip .circuit + .circuit::before {
+    content: "";
+    position: absolute;
+    inset: 9px auto 9px 0;
+    width: 1px;
+    background: var(--edge);
+    pointer-events: none;
+  }
   [data-show-circuit-icons="false"] .load-strip .circuit { grid-template-columns: minmax(0, 1fr); padding-inline: 9px; }
   [data-show-circuit-icons="false"] .load-strip .name,
   [data-show-circuit-icons="false"] .load-strip .circuit-watts { grid-column: 1; }
