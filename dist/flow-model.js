@@ -53,6 +53,7 @@ export function starterConfig() {
     readout_layout: "home_left",
     house_artwork: "garage",
     narrow_artwork: "crop",
+    compact_wide: true,
     circuits: circuitDefaults.map((circuit) => ({ ...circuit })),
     cars: [
       { name: "Model Y", photo: "red-model-y" },
@@ -80,6 +81,7 @@ export function configWithDefaults(config) {
       : config.top_right === "home" ? "home_top" : "home_left",
     house_artwork: config.house_artwork === "driveway" ? "driveway" : "garage",
     narrow_artwork: config.narrow_artwork === "fit" ? "fit" : "crop",
+    compact_wide: config.compact_wide !== false,
     battery_positive_discharges: config.battery_positive_discharges !== false,
     motion: ["animated", "static", "hidden"].includes(config.motion) ? config.motion : "animated",
     circuits: Array.isArray(config.circuits) ? config.circuits.filter(Boolean) : [],

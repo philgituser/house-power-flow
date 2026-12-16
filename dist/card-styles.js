@@ -166,6 +166,38 @@ export const cardStyles = String.raw`
   @container (max-width: 520px) {
     .scene[data-artwork="driveway"][data-narrow-artwork="crop"] .artboard { width: min(120%, 520px); }
   }
+  @container (min-width: 680px) {
+    ha-card[data-artwork="driveway"][data-compact-wide="true"] .overview {
+      --driveway-width: min(68cqi, 82vh, 840px, calc(100cqi - 290px));
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--driveway-width) minmax(0, 1fr);
+      grid-template-rows: repeat(2, auto);
+      align-items: center;
+      gap: 8px 14px;
+      padding: 10px 13px 0;
+    }
+    ha-card[data-artwork="driveway"][data-compact-wide="true"] .readouts { display: contents; }
+    ha-card[data-artwork="driveway"][data-compact-wide="true"] .readout {
+      justify-self: stretch;
+      min-width: 0;
+      padding-block: 3px;
+    }
+    ha-card[data-artwork="driveway"][data-compact-wide="true"] .top .readout { grid-row: 1; }
+    ha-card[data-artwork="driveway"][data-compact-wide="true"] .bottom .readout { grid-row: 2; }
+    ha-card[data-artwork="driveway"][data-compact-wide="true"] .readout:first-child { grid-column: 1; }
+    ha-card[data-artwork="driveway"][data-compact-wide="true"] .readout:last-child { grid-column: 3; }
+    ha-card[data-artwork="driveway"][data-compact-wide="true"] .scene {
+      grid-area: 1 / 2 / 3 / 3;
+      width: 100%;
+      aspect-ratio: 5 / 2;
+      border-radius: 10px;
+    }
+    ha-card[data-artwork="driveway"][data-compact-wide="true"] .artboard {
+      position: absolute;
+      inset: 0 auto auto 0;
+      transform: translateY(-10.5%);
+    }
+  }
   .house-art, .overlay {
     display: block;
     position: absolute;
@@ -360,6 +392,22 @@ export const cardStyles = String.raw`
   [data-show-circuit-icons="false"] .load-strip .circuit { grid-template-columns: minmax(0, 1fr); padding-inline: 9px; }
   [data-show-circuit-icons="false"] .load-strip .name,
   [data-show-circuit-icons="false"] .load-strip .circuit-watts { grid-column: 1; }
+  @container (min-width: 680px) {
+    ha-card[data-artwork="driveway"][data-compact-wide="true"] .load-strip { margin-block: 6px 8px; }
+    ha-card[data-artwork="driveway"][data-compact-wide="true"] .load-strip .circuit {
+      grid-template-columns: auto minmax(0, max-content) max-content;
+      align-items: center;
+      justify-content: start;
+      gap: 6px;
+      min-height: 34px;
+      padding-block: 5px;
+    }
+    ha-card[data-artwork="driveway"][data-compact-wide="true"][data-show-circuit-icons="false"] .load-strip .circuit {
+      grid-template-columns: minmax(0, max-content) max-content;
+    }
+    ha-card[data-artwork="driveway"][data-compact-wide="true"] .load-strip ha-icon { grid-row: auto; }
+    ha-card[data-artwork="driveway"][data-compact-wide="true"] .load-strip :is(.name, .circuit-watts) { grid-column: auto; }
+  }
   .circuit-pane {
     margin: 10px 12px 12px;
     padding: 9px 9px 3px;

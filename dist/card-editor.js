@@ -1,4 +1,4 @@
-import { CARD_TYPE, CHARGE_STYLES, DEFAULT_ICONS, READOUT_LAYOUTS, VEHICLE_PHOTOS, configWithDefaults, defaultVehiclePhoto } from "./flow-model.js?v=7";
+import { CARD_TYPE, CHARGE_STYLES, DEFAULT_ICONS, READOUT_LAYOUTS, VEHICLE_PHOTOS, configWithDefaults, defaultVehiclePhoto } from "./flow-model.js?v=8";
 
 const textField = (name, label, helper) => ({ name, label, helper, selector: { text: {} } });
 const entityField = (name, label, domains = ["sensor"], helper) => ({
@@ -35,6 +35,7 @@ const inputGroups = [
       ...selectField("narrow_artwork", "Wide driveway on narrow screens", [["crop", "Trim the right edge"], ["fit", "Fit the full image"]]),
       helper: "Trimming keeps the driveway and equipment larger on narrow cards.",
     },
+    toggleField("compact_wide", "Compact full-width layout", "On wide cards, place the readouts beside the driveway to reduce height."),
     selectField("charge_style", "Battery charge display", Object.entries(CHARGE_STYLES)),
     selectField("circuit_strip_style", "Circuit strip style", [["inset", "Inset outline"], ["plain", "Borderless"]]),
     toggleField("show_readout_icons", "Show main readout icons"),

@@ -1,8 +1,8 @@
-import { cardStyles } from "./card-styles.js?v=7";
+import { cardStyles } from "./card-styles.js?v=8";
 import {
   CARD_TYPE, DEFAULT_ICONS, READOUT_LAYOUTS, VEHICLE_PHOTOS, configWithDefaults, describeFlow, entityIds, numberFormat, starterConfig,
   sunlightStrength,
-} from "./flow-model.js?v=7";
+} from "./flow-model.js?v=8";
 
 const artworkLayouts = {
   garage: {
@@ -81,32 +81,34 @@ const cardTemplate = document.createElement("template");
 cardTemplate.innerHTML = `
   <style>${cardStyles}</style>
   <ha-card>
-    <div class="readouts top">${READOUT_LAYOUTS.home_left.top.map(readoutMarkup).join("")}</div>
-    <div class="scene" data-artwork="garage">
-      <div class="artboard">
-        <img class="house-art" src="${artworkLayouts.garage.house}" width="1200" height="800" alt="" decoding="async">
-        <div class="sunlight" hidden aria-hidden="true">
-          <img class="sun-rays" alt="" decoding="async">
-          <span class="lit-panels"></span>
+    <div class="overview">
+      <div class="readouts top">${READOUT_LAYOUTS.home_left.top.map(readoutMarkup).join("")}</div>
+      <div class="scene" data-artwork="garage">
+        <div class="artboard">
+          <img class="house-art" src="${artworkLayouts.garage.house}" width="1200" height="800" alt="" decoding="async">
+          <div class="sunlight" hidden aria-hidden="true">
+            <img class="sun-rays" alt="" decoding="async">
+            <span class="lit-panels"></span>
+          </div>
+          <img class="wall-charger" src="${chargerURL}" alt="" decoding="async">
+          <svg class="overlay flow-overlay" viewBox="0 0 900 600" preserveAspectRatio="none" aria-hidden="true">
+            <defs>${Object.keys(artworkLayouts.garage.routes).map(markerMarkup).join("")}</defs>
+            <g class="routes">${Object.entries(artworkLayouts.garage.routes).map(routeMarkup).join("")}</g>
+          </svg>
+          ${slotMarkup(0)}${slotMarkup(1)}
+          <svg class="overlay garage-cables" viewBox="0 0 900 600" preserveAspectRatio="none" aria-hidden="true">
+            ${artworkLayouts.garage.cables.map(({ path, start, end }, index) => `
+              <g data-cable="${index}" style="display: none">
+                <path class="cable-outline" d="${path}"></path>
+                <path class="cable" d="${path}"></path>
+                <circle class="socket" cx="${start[0]}" cy="${start[1]}" r="3.5"></circle>
+                <circle class="socket" cx="${end[0]}" cy="${end[1]}" r="3.5"></circle>
+              </g>`).join("")}
+          </svg>
         </div>
-        <img class="wall-charger" src="${chargerURL}" alt="" decoding="async">
-        <svg class="overlay flow-overlay" viewBox="0 0 900 600" preserveAspectRatio="none" aria-hidden="true">
-          <defs>${Object.keys(artworkLayouts.garage.routes).map(markerMarkup).join("")}</defs>
-          <g class="routes">${Object.entries(artworkLayouts.garage.routes).map(routeMarkup).join("")}</g>
-        </svg>
-        ${slotMarkup(0)}${slotMarkup(1)}
-        <svg class="overlay garage-cables" viewBox="0 0 900 600" preserveAspectRatio="none" aria-hidden="true">
-          ${artworkLayouts.garage.cables.map(({ path, start, end }, index) => `
-            <g data-cable="${index}" style="display: none">
-              <path class="cable-outline" d="${path}"></path>
-              <path class="cable" d="${path}"></path>
-              <circle class="socket" cx="${start[0]}" cy="${start[1]}" r="3.5"></circle>
-              <circle class="socket" cx="${end[0]}" cy="${end[1]}" r="3.5"></circle>
-            </g>`).join("")}
-        </svg>
       </div>
+      <div class="readouts bottom">${READOUT_LAYOUTS.home_left.bottom.map(readoutMarkup).join("")}</div>
     </div>
-    <div class="readouts bottom">${READOUT_LAYOUTS.home_left.bottom.map(readoutMarkup).join("")}</div>
     <div class="load-strip" role="group" aria-label="Largest active circuits" hidden></div>
     <section id="circuits" class="circuit-pane" aria-labelledby="circuits-title" hidden>
       <h2 id="circuits-title">Home circuits</h2>
@@ -277,7 +279,7 @@ class HousePowerFlow extends HTMLElement {
   }
 
   static async getConfigElement() {
-    await import("./card-editor.js?v=7");
+    await import("./card-editor.js?v=8");
     return document.createElement("house-power-flow-editor");
   }
 
@@ -313,6 +315,7 @@ class HousePowerFlow extends HTMLElement {
     card.dataset.showReadoutIcons = String(this.#config.show_readout_icons);
     card.dataset.showCircuitIcons = String(this.#config.show_circuit_icons);
     card.dataset.circuitStripStyle = this.#config.circuit_strip_style;
+    card.dataset.compactWide = String(this.#config.compact_wide);
     this.#readouts.battery.querySelector(".charge-panel").dataset.style = this.#config.charge_style;
     const layout = READOUT_LAYOUTS[this.#config.readout_layout];
     for (const position of ["top", "bottom"]) {

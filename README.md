@@ -14,11 +14,13 @@ If you are switching from a manual installation, use `/hacsfiles/house-power-flo
 
 ## Manual installation
 
-Copy the contents of `dist/` into Home Assistant's `/config/www/house-power-flow/` folder, keeping the JavaScript and WebP files together. Register `/local/house-power-flow/house-power-flow.js?v=7` under **Settings → Dashboards → Resources** as a **JavaScript module**, then reload the dashboard. [Home Assistant resource documentation](https://contributors.home-assistant.io/frontend/custom-ui/resources/)
+Copy the contents of `dist/` into Home Assistant's `/config/www/house-power-flow/` folder, keeping the JavaScript and WebP files together. Register `/local/house-power-flow/house-power-flow.js?v=8` under **Settings → Dashboards → Resources** as a **JavaScript module**, then reload the dashboard. [Home Assistant resource documentation](https://contributors.home-assistant.io/frontend/custom-ui/resources/)
 
 ## Wide driveway artwork
 
 Copy your local artwork pack into `/config/www/house-power-flow-driveway/`. Keep `house.webp`, `red-model-y.webp`, and `white-model-3.webp` in that folder. In **Layout and icons → House artwork**, select **Wide driveway**. Bay 1 is in front and Bay 2 is under the carport. Cards narrower than 520 px progressively trim the right edge by default. Select **Fit the full image** to keep the entire driveway visible at narrow widths. The original garage appears if the local house image cannot be loaded.
+
+At 680 px and wider, **Compact full-width layout** places the readouts beside the driveway and limits the scene height based on the viewport. Turn it off under **Layout and icons** to use the taller full-bleed artwork.
 
 ## Card editor
 
