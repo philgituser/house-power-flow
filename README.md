@@ -14,7 +14,7 @@ If you are switching from a manual installation, use `/hacsfiles/house-power-flo
 
 ## Manual installation
 
-Copy the contents of `dist/` into Home Assistant's `/config/www/house-power-flow/` folder, keeping the JavaScript and WebP files together. Register `/local/house-power-flow/house-power-flow.js?v=14` under **Settings → Dashboards → Resources** as a **JavaScript module**, then reload the dashboard. [Home Assistant resource documentation](https://contributors.home-assistant.io/frontend/custom-ui/resources/)
+Copy the contents of `dist/` into Home Assistant's `/config/www/house-power-flow/` folder, keeping the JavaScript and WebP files together. Register `/local/house-power-flow/house-power-flow.js?v=15` under **Settings → Dashboards → Resources** as a **JavaScript module**, then reload the dashboard. [Home Assistant resource documentation](https://contributors.home-assistant.io/frontend/custom-ui/resources/)
 
 ## Wide driveway artwork
 

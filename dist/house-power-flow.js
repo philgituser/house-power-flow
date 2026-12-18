@@ -1,8 +1,8 @@
-import { cardStyles } from "./card-styles.js?v=14";
+import { cardStyles } from "./card-styles.js?v=15";
 import {
   CARD_TYPE, DEFAULT_ICONS, READOUT_LAYOUTS, VEHICLE_PHOTOS, configWithDefaults, describeFlow, entityIds, numberFormat, starterConfig,
   sunlightStrength,
-} from "./flow-model.js?v=14";
+} from "./flow-model.js?v=15";
 
 const artworkLayouts = {
   garage: {
@@ -72,8 +72,8 @@ const readoutMarkup = (key) => `
       ${key === "home" ? '<span class="expand" aria-hidden="true"></span>' : ""}
     </span>
     <strong class="readout-value"><span class="readout-number">—</span><span class="readout-unit" hidden></span></strong>
-    ${key === "home" ? supplyMarkup : ""}
     ${key === "battery" ? batteryMarkup : readingDetails}
+    ${key === "home" ? supplyMarkup : ""}
   </button>`;
 const routeMarkup = ([key, path]) => `
   <g class="route" data-route="${key}">
@@ -366,7 +366,7 @@ class HousePowerFlow extends HTMLElement {
   }
 
   static async getConfigElement() {
-    await import("./card-editor.js?v=14");
+    await import("./card-editor.js?v=15");
     return document.createElement("house-power-flow-editor");
   }
 

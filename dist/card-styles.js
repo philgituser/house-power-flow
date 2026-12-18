@@ -155,6 +155,7 @@ export const cardStyles = String.raw`
   }
   .readout-value, .subline, .charge-panel { font-variant-numeric: tabular-nums; }
   .subline { flex-wrap: wrap; column-gap: 4px; color: var(--muted); font-size: clamp(.66rem, 2.7cqi, .79rem); }
+  .subline .detail { font-size: clamp(.73rem, 1.75cqi, .96rem); font-weight: 600; }
   .subline .mode, .charge-panel .mode { color: var(--accent); }
   .charge-panel {
     display: flex;
@@ -578,14 +579,22 @@ export const cardStyles = String.raw`
     ha-card[data-artwork="driveway"][data-readout-style="augmented"] .readout:not(:disabled):hover { background: transparent; }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="grid"] { left: 2%; top: 4%; width: 24%; }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="solar"] { left: 63%; top: 2%; width: 23%; }
-    ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="home"] { left: 36%; bottom: 2%; width: 40%; grid-template-columns: minmax(0, 1fr); }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="home"] {
+      left: 36%;
+      bottom: 0;
+      width: 40%;
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: center;
+      text-align: center;
+    }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="battery"] { left: 81%; top: 48%; width: 18%; }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"] .readout-name { color: var(--accent); font-size: clamp(.73rem, 1.85cqi, 1.05rem); font-weight: 700; }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"] .readout-value { color: var(--accent); font-size: clamp(1.55rem, 5.7cqi, 3.4rem); font-weight: 790; letter-spacing: -.05em; }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"] .readout-unit { font-size: .48em; font-weight: 700; letter-spacing: -.02em; }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"] :is(.subline, .charge-panel .mode, .battery-source) { color: #e1ebf6; font-size: clamp(.62rem, 1.4cqi, .83rem); line-height: 1.2; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="grid"] .subline .separator { display: none; }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"] .charge-panel .mode { color: var(--accent); font-weight: 680; }
-    ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="home"] .subline { justify-self: end; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="home"] .home-supply { width: 100%; }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"] .load-strip {
       display: grid;
       grid-template-columns: 1fr;

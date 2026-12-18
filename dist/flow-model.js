@@ -301,9 +301,9 @@ export function describeFlow(config, states, format) {
   const { homeSupply, batteryStatus, batterySource } = hasSupply
     ? describeSupply(visibleSolar, grid, visibleBattery, home, config.idle_watts, format)
     : { homeSupply: null, batteryStatus: "", batterySource: "" };
-  const daily = (id, label = "today") => {
+  const daily = (id, label = "") => {
     const value = secondary(states[id], "energy", format);
-    return value ? `${value} ${label}` : "";
+    return value && label ? `${value} ${label}` : value;
   };
   const circuits = config.circuits
     .filter(({ entity }) => entity)
