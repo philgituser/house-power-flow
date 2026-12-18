@@ -1,4 +1,4 @@
-import { ARTWORK_LIGHTING, CARD_TYPE, CHARGE_STYLES, DEFAULT_ICONS, READOUT_LAYOUTS, READOUT_STYLES, VEHICLE_PHOTOS, configWithDefaults, defaultVehiclePhoto } from "./flow-model.js?v=13";
+import { ARTWORK_LIGHTING, CARD_TYPE, CHARGE_STYLES, DEFAULT_ICONS, READOUT_LAYOUTS, READOUT_STYLES, VEHICLE_PHOTOS, configWithDefaults, defaultVehiclePhoto } from "./flow-model.js?v=14";
 
 const textField = (name, label, helper) => ({ name, label, helper, selector: { text: {} } });
 const entityField = (name, label, domains = ["sensor"], helper) => ({
@@ -39,7 +39,7 @@ const inputGroups = [
     selectField("charge_style", "Battery charge display", Object.entries(CHARGE_STYLES)),
     toggleField("show_physical_battery", "Show charge on the driveway battery", "Colour the physical battery to show its charge level."),
     toggleField("battery_bar_direction_color", "Colour the top battery bar by direction", "Use coral while discharging and green while charging."),
-    toggleField("show_home_supply", "Show home supply mix", "Displays the available grid, solar and battery contributions, including uncertain allocations."),
+    toggleField("show_home_supply", "Show home supply mix", "Estimates the grid, solar and battery contributions using the idle threshold."),
     {
       name: "reading_shade",
       label: "Augmented reading shade",

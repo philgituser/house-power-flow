@@ -226,49 +226,57 @@ function describeCircuit(circuit, states, format, idleWatts) {
   };
 }
 
-// When several sources serve several loads, only their minimum contributions
-// can be established without an allocation reading from the inverter.
-function allocateDemand(sources, demand, otherDemand) {
-  if (!Number.isFinite(demand) || demand <= 0 || !Number.isFinite(otherDemand) || sources.some(({ watts }) => !Number.isFinite(watts))) return null;
-  const total = sources.reduce((sum, { watts }) => sum + watts, 0);
-  const otherSinks = Math.max(otherDemand, total - demand, 0);
-  const known = sources.map((source) => ({
-    ...source,
-    minimum: Math.max(0, source.watts - otherSinks),
-  }));
-  const unknown = Math.max(0, demand - known.reduce((sum, { minimum }) => sum + minimum, 0));
-  const uncertain = unknown > 0.5;
-  const segments = known.filter(({ minimum }) => minimum > 0).map(({ key, label, watts, minimum }) => ({
-    key, label, watts: minimum, minimum: uncertain && watts - minimum > 0.5,
-  }));
-  if (uncertain) {
-    const possibleSources = known.filter(({ watts, minimum }) => watts - minimum > 0.5);
-    const balanced = Math.abs(total - demand - otherDemand) <= 0.5;
-    const label = balanced && possibleSources.length === 2 && possibleSources.some(({ key }) => key === "solar") && possibleSources.some(({ key }) => key === "grid")
-      ? "Solar / grid" : "Unresolved";
-    segments.push({ key: "unknown", label, watts: unknown, minimum: false });
-  }
-  return { segments, uncertain, total: segments.reduce((sum, { watts }) => sum + watts, 0) };
+const supplyOrder = { grid: 0, solar: 1, battery: 2 };
+
+// Estimate self-consumption in source priority order. Leave any measurement
+// imbalance unallocated and use the remaining supply to estimate charging.
+function allocateDemand(sources, demand) {
+  let remaining = demand;
+  return sources.map(({ key, label, watts }) => {
+    const allocated = Math.min(watts, remaining);
+    remaining -= allocated;
+    return { key, label, watts: allocated, remaining: watts - allocated };
+  });
 }
 
-function describeSupply(solar, gridImport, gridExport, battery, home, idleWatts, format) {
-  if (![solar, gridImport, gridExport, battery, home].every(Number.isFinite)) return { homeSupply: null, batteryStatus: "", batterySource: "" };
+function reportedSupply(allocations, idleWatts) {
+  return allocations
+    .filter(({ watts }) => watts > 0 && !isIdle(watts, idleWatts))
+    .map(({ key, label, watts }) => ({ key, label, watts }))
+    .sort((left, right) => supplyOrder[left.key] - supplyOrder[right.key]);
+}
+
+function unknownSupply(home) {
+  return { segments: [{ key: "unknown", label: "Unknown", watts: home }], total: home };
+}
+
+function describeSupply(solar, grid, battery, home, idleWatts, format) {
+  const homeActive = Number.isFinite(home) && !isIdle(home, idleWatts);
+  if (![solar, grid, battery, home].every(Number.isFinite)) {
+    return { homeSupply: homeActive ? unknownSupply(home) : null, batteryStatus: "", batterySource: "" };
+  }
   const sources = [
-    { key: "grid", label: "Grid", watts: gridImport },
     { key: "solar", label: "Solar", watts: solar },
     { key: "battery", label: "Battery", watts: Math.max(0, battery) },
+    { key: "grid", label: "Grid", watts: Math.max(0, grid) },
   ];
+  const homeAllocation = allocateDemand(sources, homeActive ? home : 0);
+  const segments = reportedSupply(homeAllocation, idleWatts);
+  let homeSupply = null;
+  if (homeActive) {
+    homeSupply = segments.length ? { segments, total: segments.reduce((sum, { watts }) => sum + watts, 0) } : unknownSupply(home);
+  }
   const charging = Math.max(0, -battery);
-  const homeSupply = isIdle(home, idleWatts) ? null : allocateDemand(sources, home, charging + gridExport);
-  const chargingSupply = isIdle(charging, idleWatts) ? null : allocateDemand(sources, charging, home + gridExport);
   let batteryStatus = "";
   let batterySource = "";
-  if (chargingSupply && !chargingSupply.uncertain && chargingSupply.segments.length === 1) {
-    batteryStatus = `Charging from ${chargingSupply.segments[0].label.toLowerCase()}`;
-  } else if (chargingSupply) {
-    const grid = chargingSupply.segments.find(({ key }) => key === "grid");
-    if (grid) batterySource = `Grid ${grid.minimum ? "≥ " : ""}${format.kilowatts(grid.watts)}`;
-    else if (chargingSupply.uncertain) batterySource = "Source mix uncertain";
+  if (!isIdle(charging, idleWatts)) {
+    const available = homeAllocation.map(({ key, label, remaining }) => ({ key, label, watts: remaining }));
+    const chargingSupply = reportedSupply(allocateDemand(available, charging), idleWatts);
+    if (chargingSupply.length === 1) batteryStatus = `Charging from ${chargingSupply[0].label.toLowerCase()}`;
+    else {
+      const fromGrid = chargingSupply.find(({ key }) => key === "grid");
+      if (fromGrid) batterySource = `Grid ${format.kilowatts(fromGrid.watts)}`;
+    }
   }
   return { homeSupply, batteryStatus, batterySource };
 }
@@ -286,11 +294,12 @@ export function describeFlow(config, states, format) {
     ? positive(power(states[config.home]))
     : canBalance ? Math.max(0, solar + netGrid + battery) : null;
   const visibleBattery = displayedPower(battery, config.idle_watts);
+  const visibleSolar = displayedPower(solar, config.idle_watts);
   const grid = displayedPower(netGrid, config.idle_watts);
   const batteryMode = visibleBattery === null ? "" : visibleBattery > 0 ? "Discharging" : visibleBattery < 0 ? "Charging" : "Idle";
   const gridMode = grid === null ? "" : grid > 0 ? "Importing" : grid < 0 ? "Exporting" : config.grid_import || config.grid_export ? "Idle" : "";
   const { homeSupply, batteryStatus, batterySource } = hasSupply
-    ? describeSupply(solar, gridImport, gridExport, battery, home, config.idle_watts, format)
+    ? describeSupply(visibleSolar, grid, visibleBattery, home, config.idle_watts, format)
     : { homeSupply: null, batteryStatus: "", batterySource: "" };
   const daily = (id, label = "today") => {
     const value = secondary(states[id], "energy", format);
@@ -304,7 +313,7 @@ export function describeFlow(config, states, format) {
     .sort((left, right) => Math.abs(right.watts) - Math.abs(left.watts));
   return {
     readings: {
-      solar: { watts: config.solar ? displayedPower(solar, config.idle_watts) : null, detail: daily(config.solar_today), entity: config.solar },
+      solar: { watts: config.solar ? visibleSolar : null, detail: daily(config.solar_today), entity: config.solar },
       grid: { watts: config.grid_import || config.grid_export ? grid : null, detail: daily(config.grid_today, "imported"), mode: gridMode, entity: netGrid < 0 ? (config.grid_export || config.grid_import) : (config.grid_import || config.grid_export) },
       battery: {
         watts: config.battery ? visibleBattery : null,

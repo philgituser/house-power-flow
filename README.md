@@ -14,19 +14,19 @@ If you are switching from a manual installation, use `/hacsfiles/house-power-flo
 
 ## Manual installation
 
-Copy the contents of `dist/` into Home Assistant's `/config/www/house-power-flow/` folder, keeping the JavaScript and WebP files together. Register `/local/house-power-flow/house-power-flow.js?v=13` under **Settings → Dashboards → Resources** as a **JavaScript module**, then reload the dashboard. [Home Assistant resource documentation](https://contributors.home-assistant.io/frontend/custom-ui/resources/)
+Copy the contents of `dist/` into Home Assistant's `/config/www/house-power-flow/` folder, keeping the JavaScript and WebP files together. Register `/local/house-power-flow/house-power-flow.js?v=14` under **Settings → Dashboards → Resources** as a **JavaScript module**, then reload the dashboard. [Home Assistant resource documentation](https://contributors.home-assistant.io/frontend/custom-ui/resources/)
 
 ## Wide driveway artwork
 
 The driveway artwork and both car images ship with the card. In **Layout and icons → House artwork**, select **Wide driveway**. The red Model Y faces out in front and the white Model 3 faces into the carport. Cards narrower than 520 px progressively trim the right edge by default. Select **Fit the full image** to keep the entire driveway visible at narrow widths.
 
-At 680 px and wider, the default **Augmented house** style places the readouts directly over the driveway and the active circuits beside the artwork. The compact option reduces the scene height. Choose **Classic readouts** to return to the previous layout, or move the active circuits below the house using **Active circuit placement**. On narrower cards, the circuit strip automatically moves below the artwork.
+At 680 px and wider, the default **Augmented house** style places the readouts directly over the driveway and the active circuits beside the artwork. A single active circuit uses a compact side tile. The compact option reduces the scene height. Choose **Classic readouts** to return to the previous layout, or move the active circuits below the house using **Active circuit placement**. On narrower cards, the circuit strip automatically moves below the artwork.
 
 The physical battery gauge fills according to state of charge. Its glow and power path are green when charging and coral when discharging. The grid power path connects to the pavers below the electrical box. The optional full-width charge bar can also follow the battery direction colour.
 
 ## Home supply mix
 
-The Home reading includes a proportional supply bar in grid, solar and battery order. The segments show power in kW. When the house and charging battery draw from multiple sources at the same time, the card shows confirmed minimum contributions and a striped unresolved portion. The battery reading identifies solar or grid charging when the sources and loads establish that allocation. Aggregate sensor readings can leave some of the allocation uncertain.
+The Home reading includes a compact estimated supply bar in grid, solar and battery order. Segments show kW when there is room for the value. The estimate allocates available solar to the house first, then battery discharge and grid import. Any remaining supply is used to estimate the battery's charging source. The card ignores readings and allocated contributions below its idle threshold, along with differences between the metered source and load totals. If the home load is available and the sources cannot be estimated, the bar uses a solid neutral colour.
 
 Both scenes have bundled day and night artwork. Under **Layout and icons → Artwork lighting**, **Automatic at sunset** follows Home Assistant's `sun.sun` entity and uses daytime artwork when that entity is unavailable. Choose **Always day** or **Always night** to set the scene manually. [Home Assistant Sun integration](https://www.home-assistant.io/integrations/sun/)
 

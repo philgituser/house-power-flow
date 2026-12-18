@@ -524,38 +524,26 @@ export const cardStyles = String.raw`
     background: linear-gradient(to bottom, color-mix(in srgb, var(--battery-flow) 56%, transparent), color-mix(in srgb, var(--battery-flow) 40%, transparent));
     border-top: 1px solid color-mix(in srgb, var(--battery-flow) 75%, white);
   }
-  .home-supply { display: grid; gap: 3px; margin-top: 2px; min-width: 0; }
-  .supply-heading { display: flex; justify-content: space-between; gap: 4px; color: var(--muted); font-size: clamp(.63rem, 1.5cqi, .78rem); font-weight: 650; }
-  .supply-uncertainty { color: var(--solar); font-size: .92em; }
-  .supply-bar { display: flex; gap: 2px; min-width: 0; min-height: 35px; height: clamp(35px, 4.8cqi, 44px); border-radius: 5px; overflow: hidden; }
-  .supply-segment { flex-basis: 0; min-width: 0; display: grid; align-content: center; justify-items: center; gap: 2px; container-type: inline-size; container-name: supply-segment; color: #101a29; background: var(--source-color); font-variant-numeric: tabular-nums; }
-  .supply-segment[data-source="grid"], .supply-legend-entry[data-source="grid"] { --source-color: var(--grid); }
-  .supply-segment[data-source="solar"], .supply-legend-entry[data-source="solar"] { --source-color: var(--solar); }
-  .supply-segment[data-source="battery"], .supply-legend-entry[data-source="battery"] { --source-color: var(--battery); }
-  .supply-segment[data-source="unknown"], .supply-legend-entry[data-source="unknown"] { --source-color: repeating-linear-gradient(135deg, #b8c4d6 0 5px, #edf3fa 5px 10px); }
-  [data-source="unknown"][data-mixed="true"] { --source-color: repeating-linear-gradient(135deg, #f9cc68 0 5px, #edf3fa 5px 10px); }
-  .supply-segment-label { font-size: .69rem; font-weight: 650; line-height: 1; white-space: nowrap; }
-  .supply-segment-value { font-size: .9rem; font-weight: 800; letter-spacing: -.03em; line-height: 1; white-space: nowrap; }
-  .supply-legend { display: flex; flex-wrap: wrap; gap: 3px 7px; color: var(--muted); font-size: .67rem; }
-  .supply-legend-entry:where(:not([hidden])) { display: none; align-items: center; gap: 3px; }
-  .supply-legend-entry[data-small="true"] { display: flex; }
-  .supply-dot { width: 7px; height: 7px; flex: none; border-radius: 2px; background: var(--source-color); }
-  @container supply-segment (max-width: 48px) { .supply-segment-label { display: none; } .supply-segment-value { font-size: .75rem; } }
-  @container supply-segment (max-width: 36px) { .supply-segment-value { display: none; } }
-  @container power-card (max-width: 760px) {
-    .supply-legend-entry[data-small-on-compact="true"] { display: flex; }
-  }
-  @container power-card (max-width: 680px) {
-    .supply-legend-entry:where(:not([hidden])) { display: flex; }
-  }
+  .home-supply { display: block; margin-top: 2px; min-width: 0; }
+  .supply-bar { display: flex; gap: 1px; min-width: 0; height: clamp(17px, 2.4cqi, 22px); border-radius: 3px; overflow: hidden; }
+  .supply-segment { flex-basis: 0; min-width: 0; display: grid; place-items: center; container-type: inline-size; container-name: supply-segment; color: #101a29; background: var(--source-color); font-variant-numeric: tabular-nums; overflow: hidden; }
+  .supply-segment[data-source="grid"] { --source-color: var(--grid); }
+  .supply-segment[data-source="solar"] { --source-color: var(--solar); }
+  .supply-segment[data-source="battery"] { --source-color: var(--battery); }
+  .supply-segment[data-source="unknown"] { --source-color: #a7b6c9; }
+  .supply-segment-value { font-size: .75rem; font-weight: 800; letter-spacing: -.02em; line-height: 1; white-space: nowrap; }
+  @container supply-segment (max-width: 44px) { .supply-segment-value { display: none; } }
 
   @container power-card (min-width: 680px) {
     ha-card[data-artwork="driveway"][data-readout-style="augmented"] .main-layout { padding: 8px 9px 9px; }
-    ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"][data-active-circuits="true"] .main-layout {
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"]:where([data-active-circuit-count]:not([data-active-circuit-count="0"])) .main-layout {
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(145px, 22%);
       gap: 8px;
       align-items: stretch;
+    }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"][data-active-circuit-count="1"] .main-layout {
+      grid-template-columns: minmax(0, 1fr) minmax(115px, 17%);
     }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"] .overview {
       position: relative;
@@ -590,24 +578,24 @@ export const cardStyles = String.raw`
     ha-card[data-artwork="driveway"][data-readout-style="augmented"] .readout:not(:disabled):hover { background: transparent; }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="grid"] { left: 2%; top: 4%; width: 24%; }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="solar"] { left: 63%; top: 2%; width: 23%; }
-    ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="home"] { left: 36%; bottom: 3.5%; width: 40%; grid-template-columns: auto minmax(0, 1fr); }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="home"] { left: 36%; bottom: 2%; width: 40%; grid-template-columns: minmax(0, 1fr); }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="battery"] { left: 81%; top: 48%; width: 18%; }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"] .readout-name { color: var(--accent); font-size: clamp(.73rem, 1.85cqi, 1.05rem); font-weight: 700; }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"] .readout-value { color: var(--accent); font-size: clamp(1.55rem, 5.7cqi, 3.4rem); font-weight: 790; letter-spacing: -.05em; }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"] .readout-unit { font-size: .48em; font-weight: 700; letter-spacing: -.02em; }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"] :is(.subline, .charge-panel .mode, .battery-source) { color: #e1ebf6; font-size: clamp(.62rem, 1.4cqi, .83rem); line-height: 1.2; }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"] .charge-panel .mode { color: var(--accent); font-weight: 680; }
-    ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="home"] .readout-name,
-    ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="home"] .home-supply { grid-column: 1 / -1; }
-    ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="home"] .subline { grid-column: 2; align-self: end; justify-self: end; }
-    ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="home"] .readout-value { grid-column: 1; }
-    ha-card[data-artwork="driveway"][data-readout-style="augmented"] .supply-heading { color: #e1ebf6; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="home"] .subline { justify-self: end; }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"] .load-strip {
       display: grid;
       grid-template-columns: 1fr;
       grid-auto-rows: 1fr;
       margin: 0;
       align-self: stretch;
+    }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"][data-active-circuit-count="1"] .load-strip {
+      grid-auto-rows: auto;
+      align-self: center;
     }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"] .load-strip .circuit {
       grid-template-columns: auto minmax(0, 1fr);
@@ -622,6 +610,7 @@ export const cardStyles = String.raw`
     ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"] .load-strip :is(.name, .circuit-watts) { grid-column: 2; }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"] .load-strip .name { font-size: clamp(.78rem, 1.5cqi, 1rem); }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"] .load-strip .circuit-watts { font-size: clamp(1.3rem, 3.25cqi, 2.1rem); font-weight: 760; line-height: 1; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"][data-active-circuit-count="1"] .load-strip .circuit { padding: 12px 9px; }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"][data-circuit-strip-style="inset"] .load-strip .circuit + .circuit { border-top: 1px solid var(--edge); }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"] .load-strip .circuit + .circuit::before { display: none; }
     ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"][data-show-circuit-icons="false"] .load-strip .circuit { grid-template-columns: minmax(0, 1fr); }

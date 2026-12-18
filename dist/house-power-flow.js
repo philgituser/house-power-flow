@@ -1,8 +1,8 @@
-import { cardStyles } from "./card-styles.js?v=13";
+import { cardStyles } from "./card-styles.js?v=14";
 import {
   CARD_TYPE, DEFAULT_ICONS, READOUT_LAYOUTS, VEHICLE_PHOTOS, configWithDefaults, describeFlow, entityIds, numberFormat, starterConfig,
   sunlightStrength,
-} from "./flow-model.js?v=13";
+} from "./flow-model.js?v=14";
 
 const artworkLayouts = {
   garage: {
@@ -60,12 +60,8 @@ const readingDetails = `<span class="subline" hidden>${modeMarkup + separatorMar
 const supplyKeys = ["grid", "solar", "battery", "unknown"];
 const supplyMarkup = `
   <span class="home-supply" hidden>
-    <span class="supply-heading"><span>Home supply</span><span class="supply-uncertainty" hidden>Partly unknown</span></span>
     <span class="supply-bar" role="img">
-      ${supplyKeys.map((key) => `<span class="supply-segment" data-source="${key}" hidden><span class="supply-segment-label"></span><strong class="supply-segment-value"></strong></span>`).join("")}
-    </span>
-    <span class="supply-legend" aria-hidden="true">
-      ${supplyKeys.map((key) => `<span class="supply-legend-entry" data-source="${key}" hidden><span class="supply-dot"></span><span class="supply-legend-text"></span></span>`).join("")}
+      ${supplyKeys.map((key) => `<span class="supply-segment" data-source="${key}" hidden><strong class="supply-segment-value"></strong></span>`).join("")}
     </span>
   </span>`;
 const readoutMarkup = (key) => `
@@ -76,8 +72,8 @@ const readoutMarkup = (key) => `
       ${key === "home" ? '<span class="expand" aria-hidden="true"></span>' : ""}
     </span>
     <strong class="readout-value"><span class="readout-number">—</span><span class="readout-unit" hidden></span></strong>
-    ${key === "battery" ? batteryMarkup : readingDetails}
     ${key === "home" ? supplyMarkup : ""}
+    ${key === "battery" ? batteryMarkup : readingDetails}
   </button>`;
 const routeMarkup = ([key, path]) => `
   <g class="route" data-route="${key}">
@@ -218,40 +214,27 @@ function updateBatteryCharge(button, { charge, mode, status, source }, format) {
 
 function supplyDescription(supply, format) {
   if (!supply?.segments.length) return "";
-  return supply.segments.map(({ label, watts, minimum, key }) => `${label} ${minimum ? "at least " : ""}${format.kilowatts(watts)}${key === "unknown" ? " uncertain" : ""}`).join(", ");
+  return supply.segments.map(({ label, watts }) => `${label} ${format.kilowatts(watts)}`).join(", ");
 }
 
 function updateHomeSupply(button, supply, format, enabled) {
   const panel = button.querySelector(".home-supply");
   panel.hidden = !enabled || !supply?.segments.length;
   if (panel.hidden) return;
-  panel.querySelector(".supply-uncertainty").hidden = !supply.uncertain;
   panel.querySelector(".supply-bar").setAttribute("aria-label", supplyDescription(supply, format));
   const segments = new Map(supply.segments.map((segment) => [segment.key, segment]));
   for (const key of supplyKeys) {
     const segment = segments.get(key);
     const block = panel.querySelector(`.supply-segment[data-source="${key}"]`);
-    const legend = panel.querySelector(`.supply-legend-entry[data-source="${key}"]`);
-    block.hidden = legend.hidden = !segment;
+    block.hidden = !segment;
     if (!segment) continue;
-    const label = `${segment.label}${segment.minimum ? " min." : ""}`;
-    const value = `${format.kilowatts(segment.watts)}${key === "unknown" ? "?" : ""}`;
-    setText(block.querySelector(".supply-segment-label"), label);
+    const value = format.kilowatts(segment.watts);
     setText(block.querySelector(".supply-segment-value"), value);
-    setText(legend.querySelector(".supply-legend-text"), `${label} ${value}`);
-    const title = `${label} ${value}`;
+    const title = `${segment.label} ${value}`;
     if (block.title !== title) block.title = title;
     const fraction = segment.watts / supply.total;
     const weight = String(fraction);
     if (block.style.flexGrow !== weight) block.style.flexGrow = weight;
-    const small = String(fraction < 0.23);
-    if (legend.dataset.small !== small) legend.dataset.small = small;
-    const smallOnCompact = String(fraction < 0.28);
-    if (legend.dataset.smallOnCompact !== smallOnCompact) legend.dataset.smallOnCompact = smallOnCompact;
-    if (key === "unknown") {
-      const mixed = String(segment.label === "Solar / grid");
-      block.dataset.mixed = legend.dataset.mixed = mixed;
-    }
   }
 }
 
@@ -383,7 +366,7 @@ class HousePowerFlow extends HTMLElement {
   }
 
   static async getConfigElement() {
-    await import("./card-editor.js?v=13");
+    await import("./card-editor.js?v=14");
     return document.createElement("house-power-flow-editor");
   }
 
@@ -591,15 +574,16 @@ class HousePowerFlow extends HTMLElement {
     const { active, idle, unavailable } = this.#view;
     const strip = this.shadowRoot.querySelector(".load-strip");
     const pane = this.shadowRoot.querySelector(".circuit-pane");
-    strip.hidden = this.#expanded || !active.length;
-    this.shadowRoot.querySelector("ha-card").dataset.activeCircuits = String(!strip.hidden);
+    const shown = active.slice(0, 3);
+    strip.hidden = this.#expanded || !shown.length;
+    this.shadowRoot.querySelector("ha-card").dataset.activeCircuitCount = String(strip.hidden ? 0 : shown.length);
     pane.hidden = !this.#expanded;
     this.shadowRoot.querySelector(".card-end").hidden = !strip.hidden || !pane.hidden;
     const home = this.#readouts.home;
     home.setAttribute("aria-expanded", String(this.#expanded));
     const supply = this.#config.show_home_supply ? supplyDescription(this.#view.readings.home.supply, this.#format) : "";
     home.setAttribute("aria-label", `Home ${this.#format.power(this.#view.readings.home.watts)}. ${supply ? `${supply}. ` : ""}${this.#expanded ? "Hide" : "Show"} circuits`);
-    if (!strip.hidden) updateCircuits(strip, active.slice(0, 3), "active", false);
+    if (!strip.hidden) updateCircuits(strip, shown, "active", false);
     if (!this.#expanded) return;
     const idleHeading = pane.querySelector(".idle-heading");
     idleHeading.hidden = !this.#config.show_idle_header || !idle.length;
