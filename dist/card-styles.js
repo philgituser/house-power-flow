@@ -4,8 +4,10 @@ export const cardStyles = String.raw`
     color: #f2f5fa;
     font-family: var(--paper-font-body1_-_font-family, system-ui, sans-serif);
     --solar: #f9cc68;
-    --grid: #b6c3d8;
+    --grid: #f0f4fa;
     --battery: #8de4a0;
+    --battery-discharge: #ff9a8d;
+    --battery-flow: var(--battery);
     --home: #81d9ed;
     --muted: #a5b3ca;
     --panel: #101a2c;
@@ -22,7 +24,9 @@ export const cardStyles = String.raw`
     border: 1px solid var(--edge);
     border-radius: var(--ha-card-border-radius, 16px);
     container-type: inline-size;
+    container-name: power-card;
   }
+  ha-card[data-battery-mode="discharging"] { --battery-flow: var(--battery-discharge); }
   .battery-banner {
     position: relative;
     display: flex;
@@ -42,6 +46,13 @@ export const cardStyles = String.raw`
     inset: auto 0 0;
     height: 3px;
     background: linear-gradient(to right, var(--battery) var(--charge-fill), #304157 var(--charge-fill));
+  }
+  [data-battery-bar-direction-color="true"][data-battery-mode="discharging"] .battery-banner {
+    background: linear-gradient(to right, #513138 var(--charge-fill), #121e30 var(--charge-fill));
+    border-color: #78494c;
+  }
+  [data-battery-bar-direction-color="true"][data-battery-mode="discharging"] .battery-banner::after {
+    background: linear-gradient(to right, var(--battery-discharge) var(--charge-fill), #304157 var(--charge-fill));
   }
   .battery-banner-label {
     color: #e0f3e8;
@@ -110,7 +121,7 @@ export const cardStyles = String.raw`
   .readout:nth-child(2)::before { right: 0; left: auto; }
   .readout:not(:disabled):hover { background: #17263e8c; }
   [data-reading="solar"] { --accent: var(--solar); }
-  [data-reading="battery"] { --accent: var(--battery); }
+  [data-reading="battery"] { --accent: var(--battery-flow); }
   [data-reading="home"] { --accent: var(--home); }
   .readout-name, .subline {
     display: flex;
@@ -132,6 +143,9 @@ export const cardStyles = String.raw`
   }
   [aria-expanded="true"] .expand { transform: rotate(225deg); margin-top: 3px; }
   .readout-value {
+    display: flex;
+    align-items: baseline;
+    gap: .17em;
     color: #f7f8fc;
     font-size: clamp(1.31rem, 6.45cqi, 2.15rem);
     font-weight: 750;
@@ -157,6 +171,7 @@ export const cardStyles = String.raw`
     line-height: 1;
   }
   .charge-panel .mode { font-size: clamp(.66rem, 2.7cqi, .79rem); line-height: 1; }
+  .battery-source { flex-basis: 100%; color: var(--muted); font-size: clamp(.66rem, 1.3cqi, .8rem); }
   .charge-panel[data-style="number"] .charge-percent { font-size: clamp(1.12rem, 4.5cqi, 1.5rem); }
   .charge-panel[data-style="number"] .charge-gauge { display: none; }
   .charge-panel[data-style="bar"] .charge-gauge {
@@ -197,11 +212,11 @@ export const cardStyles = String.raw`
   .scene { position: relative; overflow: hidden; isolation: isolate; }
   .artboard { position: relative; width: 100%; aspect-ratio: 3 / 2; }
   .scene[data-artwork="driveway"] .artboard { aspect-ratio: 2 / 1; }
-  @container (max-width: 520px) {
+  @container power-card (max-width: 520px) {
     .scene[data-artwork="driveway"][data-narrow-artwork="crop"] .artboard { width: min(120%, 520px); }
   }
-  @container (min-width: 680px) {
-    ha-card[data-artwork="driveway"][data-compact-wide="true"] .overview {
+  @container power-card (min-width: 680px) {
+    ha-card[data-artwork="driveway"][data-compact-wide="true"][data-readout-style="classic"] .overview {
       --driveway-width: min(68cqi, 82vh, 840px, calc(100cqi - 290px));
       display: grid;
       grid-template-columns: minmax(0, 1fr) var(--driveway-width) minmax(0, 1fr);
@@ -210,23 +225,23 @@ export const cardStyles = String.raw`
       gap: 8px 14px;
       padding: 10px 13px 0;
     }
-    ha-card[data-artwork="driveway"][data-compact-wide="true"] .readouts { display: contents; }
-    ha-card[data-artwork="driveway"][data-compact-wide="true"] .readout {
+    ha-card[data-artwork="driveway"][data-compact-wide="true"][data-readout-style="classic"] .readouts { display: contents; }
+    ha-card[data-artwork="driveway"][data-compact-wide="true"][data-readout-style="classic"] .readout {
       justify-self: stretch;
       min-width: 0;
       padding-block: 3px;
     }
-    ha-card[data-artwork="driveway"][data-compact-wide="true"] .top .readout { grid-row: 1; }
-    ha-card[data-artwork="driveway"][data-compact-wide="true"] .bottom .readout { grid-row: 2; }
-    ha-card[data-artwork="driveway"][data-compact-wide="true"] .readout:first-child { grid-column: 1; }
-    ha-card[data-artwork="driveway"][data-compact-wide="true"] .readout:last-child { grid-column: 3; }
-    ha-card[data-artwork="driveway"][data-compact-wide="true"] .scene {
+    ha-card[data-artwork="driveway"][data-compact-wide="true"][data-readout-style="classic"] .top .readout { grid-row: 1; }
+    ha-card[data-artwork="driveway"][data-compact-wide="true"][data-readout-style="classic"] .bottom .readout { grid-row: 2; }
+    ha-card[data-artwork="driveway"][data-compact-wide="true"][data-readout-style="classic"] .readout:first-child { grid-column: 1; }
+    ha-card[data-artwork="driveway"][data-compact-wide="true"][data-readout-style="classic"] .readout:last-child { grid-column: 3; }
+    ha-card[data-artwork="driveway"][data-compact-wide="true"][data-readout-style="classic"] .scene {
       grid-area: 1 / 2 / 3 / 3;
       width: 100%;
       aspect-ratio: 5 / 2;
       border-radius: 10px;
     }
-    ha-card[data-artwork="driveway"][data-compact-wide="true"] .artboard {
+    ha-card[data-artwork="driveway"][data-compact-wide="true"][data-readout-style="classic"] .artboard {
       position: absolute;
       inset: 0 auto auto 0;
       transform: translateY(-10.5%);
@@ -297,8 +312,7 @@ export const cardStyles = String.raw`
   .route[data-direction] { opacity: 1; }
   .route[data-direction][data-route="solar"] { color: var(--solar); }
   .route[data-direction][data-route="grid"] { color: var(--grid); }
-  .route[data-direction][data-route="battery"] { color: var(--battery); }
-  .route[data-direction][data-route="home"] { color: var(--home); }
+  .route[data-direction][data-route="battery"] { color: var(--battery-flow); }
   .route .halo { display: none; }
   .scene[data-glow="true"] .route[data-direction] .halo {
     display: inline;
@@ -432,7 +446,7 @@ export const cardStyles = String.raw`
   [data-show-circuit-icons="false"] .load-strip .circuit { grid-template-columns: minmax(0, 1fr); padding-inline: 9px; }
   [data-show-circuit-icons="false"] .load-strip .name,
   [data-show-circuit-icons="false"] .load-strip .circuit-watts { grid-column: 1; }
-  @container (min-width: 680px) {
+  @container power-card (min-width: 680px) {
     ha-card[data-artwork="driveway"][data-compact-wide="true"] .load-strip { margin-block: 6px 8px; }
     ha-card[data-artwork="driveway"][data-compact-wide="true"] .load-strip .circuit {
       grid-template-columns: auto minmax(0, max-content) max-content;
@@ -490,4 +504,128 @@ export const cardStyles = String.raw`
   .circuit[data-state="idle"], .circuit[data-state="unavailable"] { color: var(--muted); --circuit-color: var(--muted) !important; }
   .empty { color: var(--muted); font-size: .8rem; margin: 8px 5px 10px; }
   .card-end { height: 12px; }
+
+  .physical-battery {
+    position: absolute;
+    left: 76.55%;
+    top: 50.5%;
+    width: 3.9%;
+    height: 19.2%;
+    transform: skewY(-5deg);
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--battery-flow) 80%, white);
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--battery-flow) 13%, transparent);
+  }
+  .physical-battery > span {
+    position: absolute;
+    inset: auto 0 0;
+    height: var(--charge-fill);
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--battery-flow) 56%, transparent), color-mix(in srgb, var(--battery-flow) 40%, transparent));
+    border-top: 1px solid color-mix(in srgb, var(--battery-flow) 75%, white);
+  }
+  .home-supply { display: grid; gap: 3px; margin-top: 2px; min-width: 0; }
+  .supply-heading { display: flex; justify-content: space-between; gap: 4px; color: var(--muted); font-size: clamp(.63rem, 1.5cqi, .78rem); font-weight: 650; }
+  .supply-uncertainty { color: var(--solar); font-size: .92em; }
+  .supply-bar { display: flex; gap: 2px; min-width: 0; min-height: 35px; height: clamp(35px, 4.8cqi, 44px); border-radius: 5px; overflow: hidden; }
+  .supply-segment { flex-basis: 0; min-width: 0; display: grid; align-content: center; justify-items: center; gap: 2px; container-type: inline-size; container-name: supply-segment; color: #101a29; background: var(--source-color); font-variant-numeric: tabular-nums; }
+  .supply-segment[data-source="grid"], .supply-legend-entry[data-source="grid"] { --source-color: var(--grid); }
+  .supply-segment[data-source="solar"], .supply-legend-entry[data-source="solar"] { --source-color: var(--solar); }
+  .supply-segment[data-source="battery"], .supply-legend-entry[data-source="battery"] { --source-color: var(--battery); }
+  .supply-segment[data-source="unknown"], .supply-legend-entry[data-source="unknown"] { --source-color: repeating-linear-gradient(135deg, #b8c4d6 0 5px, #edf3fa 5px 10px); }
+  [data-source="unknown"][data-mixed="true"] { --source-color: repeating-linear-gradient(135deg, #f9cc68 0 5px, #edf3fa 5px 10px); }
+  .supply-segment-label { font-size: .69rem; font-weight: 650; line-height: 1; white-space: nowrap; }
+  .supply-segment-value { font-size: .9rem; font-weight: 800; letter-spacing: -.03em; line-height: 1; white-space: nowrap; }
+  .supply-legend { display: flex; flex-wrap: wrap; gap: 3px 7px; color: var(--muted); font-size: .67rem; }
+  .supply-legend-entry:where(:not([hidden])) { display: none; align-items: center; gap: 3px; }
+  .supply-legend-entry[data-small="true"] { display: flex; }
+  .supply-dot { width: 7px; height: 7px; flex: none; border-radius: 2px; background: var(--source-color); }
+  @container supply-segment (max-width: 48px) { .supply-segment-label { display: none; } .supply-segment-value { font-size: .75rem; } }
+  @container supply-segment (max-width: 36px) { .supply-segment-value { display: none; } }
+  @container power-card (max-width: 760px) {
+    .supply-legend-entry[data-small-on-compact="true"] { display: flex; }
+  }
+  @container power-card (max-width: 680px) {
+    .supply-legend-entry:where(:not([hidden])) { display: flex; }
+  }
+
+  @container power-card (min-width: 680px) {
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] .main-layout { padding: 8px 9px 9px; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"][data-active-circuits="true"] .main-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(145px, 22%);
+      gap: 8px;
+      align-items: stretch;
+    }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] .overview {
+      position: relative;
+      min-width: 0;
+      overflow: hidden;
+      border-radius: 9px;
+      container-type: inline-size;
+    }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] .scene { width: 100%; aspect-ratio: 2 / 1; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-compact-wide="true"] .scene { aspect-ratio: 5 / 2; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-compact-wide="true"] .artboard { position: absolute; inset: 0 auto auto 0; transform: translateY(-10.5%); }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] .readouts { display: contents; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] .readout {
+      position: absolute;
+      isolation: isolate;
+      z-index: 5;
+      justify-self: stretch;
+      min-width: 0;
+      min-height: 0;
+      max-width: none;
+      gap: 3px;
+      margin: 0;
+      padding: 4px 5px;
+    }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] .readout::before {
+      inset: -30px -38px;
+      width: auto;
+      z-index: -1;
+      background: radial-gradient(ellipse 50% 50% at 50% 50%, rgb(4 11 22 / var(--reading-shade, .54)) 0%, rgb(4 11 22 / var(--reading-shade, .54)) 46%, rgb(4 11 22 / calc(var(--reading-shade, .54) * .5)) 73%, transparent 100%);
+      pointer-events: none;
+    }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] .readout:not(:disabled):hover { background: transparent; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="grid"] { left: 2%; top: 4%; width: 24%; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="solar"] { left: 63%; top: 2%; width: 23%; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="home"] { left: 36%; bottom: 3.5%; width: 40%; grid-template-columns: auto minmax(0, 1fr); }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="battery"] { left: 81%; top: 48%; width: 18%; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] .readout-name { color: var(--accent); font-size: clamp(.73rem, 1.85cqi, 1.05rem); font-weight: 700; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] .readout-value { color: var(--accent); font-size: clamp(1.55rem, 5.7cqi, 3.4rem); font-weight: 790; letter-spacing: -.05em; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] .readout-unit { font-size: .48em; font-weight: 700; letter-spacing: -.02em; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] :is(.subline, .charge-panel .mode, .battery-source) { color: #e1ebf6; font-size: clamp(.62rem, 1.4cqi, .83rem); line-height: 1.2; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] .charge-panel .mode { color: var(--accent); font-weight: 680; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="home"] .readout-name,
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="home"] .home-supply { grid-column: 1 / -1; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="home"] .subline { grid-column: 2; align-self: end; justify-self: end; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] [data-reading="home"] .readout-value { grid-column: 1; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"] .supply-heading { color: #e1ebf6; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"] .load-strip {
+      display: grid;
+      grid-template-columns: 1fr;
+      grid-auto-rows: 1fr;
+      margin: 0;
+      align-self: stretch;
+    }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"] .load-strip .circuit {
+      grid-template-columns: auto minmax(0, 1fr);
+      align-content: center;
+      align-items: center;
+      gap: 6px 8px;
+      min-height: 44px;
+      padding: 9px 12px;
+      border-radius: 0;
+    }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"] .load-strip .circuit ha-icon { grid-row: auto; --mdc-icon-size: 19px; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"] .load-strip :is(.name, .circuit-watts) { grid-column: 2; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"] .load-strip .name { font-size: clamp(.78rem, 1.5cqi, 1rem); }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"] .load-strip .circuit-watts { font-size: clamp(1.3rem, 3.25cqi, 2.1rem); font-weight: 760; line-height: 1; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"][data-circuit-strip-style="inset"] .load-strip .circuit + .circuit { border-top: 1px solid var(--edge); }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"] .load-strip .circuit + .circuit::before { display: none; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"][data-show-circuit-icons="false"] .load-strip .circuit { grid-template-columns: minmax(0, 1fr); }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="side"][data-show-circuit-icons="false"] .load-strip :is(.name, .circuit-watts) { grid-column: 1; }
+    ha-card[data-artwork="driveway"][data-readout-style="augmented"][data-circuit-placement="below"] .load-strip { margin: 7px 0 0; }
+  }
 `;

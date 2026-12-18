@@ -12,6 +12,10 @@ export const ARTWORK_LIGHTING = {
   day: "Always day",
   night: "Always night",
 };
+export const READOUT_STYLES = {
+  augmented: "Augmented house (wide driveway)",
+  classic: "Classic readouts",
+};
 export const READOUT_LAYOUTS = {
   home_left: { label: "Home bottom left · Battery bottom right", top: ["solar", "grid"], bottom: ["home", "battery"] },
   battery_left: { label: "Battery bottom left · Home bottom right", top: ["solar", "grid"], bottom: ["battery", "home"] },
@@ -55,6 +59,13 @@ export function starterConfig() {
     show_sunlight: true,
     solar_peak_kw: DEFAULT_SOLAR_PEAK_KW,
     show_flow_glow: true,
+    hide_idle_sources: true,
+    show_home_supply: true,
+    show_physical_battery: true,
+    battery_bar_direction_color: false,
+    reading_shade: 54,
+    readout_style: "augmented",
+    circuit_placement: "side",
     charge_style: "bar",
     readout_layout: "home_left",
     house_artwork: "garage",
@@ -82,6 +93,13 @@ export function configWithDefaults(config) {
     show_sunlight: config.show_sunlight !== false,
     solar_peak_kw: Number.isFinite(solarPeak) && solarPeak >= 1 ? solarPeak : DEFAULT_SOLAR_PEAK_KW,
     show_flow_glow: config.show_flow_glow !== false,
+    hide_idle_sources: config.hide_idle_sources !== false,
+    show_home_supply: config.show_home_supply !== false,
+    show_physical_battery: config.show_physical_battery !== false,
+    battery_bar_direction_color: config.battery_bar_direction_color === true,
+    reading_shade: Number.isFinite(config.reading_shade) ? Math.max(0, Math.min(80, config.reading_shade)) : 54,
+    readout_style: config.readout_style === "classic" ? "classic" : "augmented",
+    circuit_placement: config.circuit_placement === "below" ? "below" : "side",
     charge_style: Object.hasOwn(CHARGE_STYLES, config.charge_style) ? config.charge_style : "bar",
     readout_layout: Object.hasOwn(READOUT_LAYOUTS, config.readout_layout)
       ? config.readout_layout
@@ -157,15 +175,25 @@ export function numberFormat(locale) {
   const whole = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
   const decimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   const tenth = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const hundredth = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+  const powerParts = (value) => {
+    if (value === null) return { number: "—", unit: "" };
+    const magnitude = Math.abs(value);
+    return Math.round(magnitude) >= 1000
+      ? { number: tenth.format(magnitude / 1000), unit: "kW" }
+      : { number: whole.format(magnitude), unit: "W" };
+  };
   return {
     decimal: decimal.format,
     tenth: tenth.format,
+    powerParts,
     power(value) {
-      if (value === null) return "—";
-      const magnitude = Math.abs(value);
-      return Math.round(magnitude) >= 1000
-        ? `${tenth.format(magnitude / 1000)} kW`
-        : `${whole.format(magnitude)} W`;
+      const { number, unit } = powerParts(value);
+      return unit ? `${number} ${unit}` : number;
+    },
+    kilowatts(value) {
+      if (value > 0 && value < 5) return `<${hundredth.format(0.01)} kW`;
+      return `${(value < 100 ? hundredth : tenth).format(value / 1000)} kW`;
     },
   };
 }
@@ -186,6 +214,7 @@ function secondary(state, kind, format, assumeWattHours = false) {
 function describeCircuit(circuit, states, format, idleWatts) {
   const state = states[circuit.entity];
   const watts = power(state);
+  const threshold = Number.isFinite(circuit.idle_watts) && circuit.idle_watts >= 0 ? circuit.idle_watts : idleWatts;
   return {
     ...circuit,
     name: circuit.name || state?.attributes?.friendly_name || circuit.entity,
@@ -193,8 +222,55 @@ function describeCircuit(circuit, states, format, idleWatts) {
     watts,
     value: watts === null || watts >= 0 ? format.power(watts) : `−${format.power(watts)}`,
     detail: secondary(states[circuit.secondary], circuit.secondary_kind, format, /_wh$/i.test(circuit.secondary ?? "")),
-    idle: isIdle(watts, idleWatts),
+    idle: isIdle(watts, threshold),
   };
+}
+
+// When several sources serve several loads, only their minimum contributions
+// can be established without an allocation reading from the inverter.
+function allocateDemand(sources, demand, otherDemand) {
+  if (!Number.isFinite(demand) || demand <= 0 || !Number.isFinite(otherDemand) || sources.some(({ watts }) => !Number.isFinite(watts))) return null;
+  const total = sources.reduce((sum, { watts }) => sum + watts, 0);
+  const otherSinks = Math.max(otherDemand, total - demand, 0);
+  const known = sources.map((source) => ({
+    ...source,
+    minimum: Math.max(0, source.watts - otherSinks),
+  }));
+  const unknown = Math.max(0, demand - known.reduce((sum, { minimum }) => sum + minimum, 0));
+  const uncertain = unknown > 0.5;
+  const segments = known.filter(({ minimum }) => minimum > 0).map(({ key, label, watts, minimum }) => ({
+    key, label, watts: minimum, minimum: uncertain && watts - minimum > 0.5,
+  }));
+  if (uncertain) {
+    const possibleSources = known.filter(({ watts, minimum }) => watts - minimum > 0.5);
+    const balanced = Math.abs(total - demand - otherDemand) <= 0.5;
+    const label = balanced && possibleSources.length === 2 && possibleSources.some(({ key }) => key === "solar") && possibleSources.some(({ key }) => key === "grid")
+      ? "Solar / grid" : "Unresolved";
+    segments.push({ key: "unknown", label, watts: unknown, minimum: false });
+  }
+  return { segments, uncertain, total: segments.reduce((sum, { watts }) => sum + watts, 0) };
+}
+
+function describeSupply(solar, gridImport, gridExport, battery, home, idleWatts, format) {
+  if (![solar, gridImport, gridExport, battery, home].every(Number.isFinite)) return { homeSupply: null, batteryStatus: "", batterySource: "" };
+  const sources = [
+    { key: "grid", label: "Grid", watts: gridImport },
+    { key: "solar", label: "Solar", watts: solar },
+    { key: "battery", label: "Battery", watts: Math.max(0, battery) },
+  ];
+  const charging = Math.max(0, -battery);
+  const homeSupply = isIdle(home, idleWatts) ? null : allocateDemand(sources, home, charging + gridExport);
+  const chargingSupply = isIdle(charging, idleWatts) ? null : allocateDemand(sources, charging, home + gridExport);
+  let batteryStatus = "";
+  let batterySource = "";
+  if (chargingSupply && !chargingSupply.uncertain && chargingSupply.segments.length === 1) {
+    batteryStatus = `Charging from ${chargingSupply.segments[0].label.toLowerCase()}`;
+  } else if (chargingSupply) {
+    const grid = chargingSupply.segments.find(({ key }) => key === "grid");
+    if (grid) batterySource = `Grid ${grid.minimum ? "≥ " : ""}${format.kilowatts(grid.watts)}`;
+    else if (chargingSupply.uncertain) batterySource = "Source mix uncertain";
+  }
+  return { homeSupply, batteryStatus, batterySource };
 }
 
 export function describeFlow(config, states, format) {
@@ -212,7 +288,10 @@ export function describeFlow(config, states, format) {
   const visibleBattery = displayedPower(battery, config.idle_watts);
   const grid = displayedPower(netGrid, config.idle_watts);
   const batteryMode = visibleBattery === null ? "" : visibleBattery > 0 ? "Discharging" : visibleBattery < 0 ? "Charging" : "Idle";
-  const gridMode = grid === null ? "" : grid > 0 ? "Importing" : grid < 0 ? "Exporting" : "";
+  const gridMode = grid === null ? "" : grid > 0 ? "Importing" : grid < 0 ? "Exporting" : config.grid_import || config.grid_export ? "Idle" : "";
+  const { homeSupply, batteryStatus, batterySource } = hasSupply
+    ? describeSupply(solar, gridImport, gridExport, battery, home, config.idle_watts, format)
+    : { homeSupply: null, batteryStatus: "", batterySource: "" };
   const daily = (id, label = "today") => {
     const value = secondary(states[id], "energy", format);
     return value ? `${value} ${label}` : "";
@@ -231,9 +310,11 @@ export function describeFlow(config, states, format) {
         watts: config.battery ? visibleBattery : null,
         charge: numericState(states[config.battery_soc]),
         mode: config.battery ? batteryMode : "",
+        status: batteryStatus,
+        source: batterySource,
         entity: config.battery || config.battery_soc,
       },
-      home: { watts: displayedPower(home, config.idle_watts), detail: daily(config.home_today) },
+      home: { watts: displayedPower(home, config.idle_watts), detail: daily(config.home_today), supply: homeSupply },
     },
     active,
     idle: circuits.filter(({ idle }) => idle),

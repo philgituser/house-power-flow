@@ -1,4 +1,4 @@
-import { ARTWORK_LIGHTING, CARD_TYPE, CHARGE_STYLES, DEFAULT_ICONS, READOUT_LAYOUTS, VEHICLE_PHOTOS, configWithDefaults, defaultVehiclePhoto } from "./flow-model.js?v=12";
+import { ARTWORK_LIGHTING, CARD_TYPE, CHARGE_STYLES, DEFAULT_ICONS, READOUT_LAYOUTS, READOUT_STYLES, VEHICLE_PHOTOS, configWithDefaults, defaultVehiclePhoto } from "./flow-model.js?v=13";
 
 const textField = (name, label, helper) => ({ name, label, helper, selector: { text: {} } });
 const entityField = (name, label, domains = ["sensor"], helper) => ({
@@ -26,15 +26,26 @@ const inputGroups = [
     entityField("home_today", "Home energy today"),
   ]],
   ["Layout and icons", [
-    selectField("readout_layout", "Main readout layout", Object.entries(READOUT_LAYOUTS).map(([key, layout]) => [key, layout.label])),
+    { ...selectField("readout_layout", "Main readout layout", Object.entries(READOUT_LAYOUTS).map(([key, layout]) => [key, layout.label])), helper: "Applies to classic readouts and narrow cards." },
     selectField("house_artwork", "House artwork", [["garage", "Original garage"], ["driveway", "Wide driveway"]]),
+    selectField("readout_style", "Wide driveway readout style", Object.entries(READOUT_STYLES)),
     selectField("artwork_lighting", "Artwork lighting", Object.entries(ARTWORK_LIGHTING)),
     {
       ...selectField("narrow_artwork", "Wide driveway on narrow screens", [["crop", "Trim the right edge"], ["fit", "Fit the full image"]]),
       helper: "Trimming keeps the driveway and equipment larger on narrow cards.",
     },
-    toggleField("compact_wide", "Compact full-width layout", "On wide cards, place the readouts beside the driveway to reduce height."),
+    toggleField("compact_wide", "Compact full-width layout", "On wide cards, reduce the height of the driveway artwork."),
+    { ...selectField("circuit_placement", "Active circuit placement", [["side", "Right of the house on wide cards"], ["below", "Below the house"]]), helper: "Side placement is available with the augmented wide driveway layout." },
     selectField("charge_style", "Battery charge display", Object.entries(CHARGE_STYLES)),
+    toggleField("show_physical_battery", "Show charge on the driveway battery", "Colour the physical battery to show its charge level."),
+    toggleField("battery_bar_direction_color", "Colour the top battery bar by direction", "Use coral while discharging and green while charging."),
+    toggleField("show_home_supply", "Show home supply mix", "Displays the available grid, solar and battery contributions, including uncertain allocations."),
+    {
+      name: "reading_shade",
+      label: "Augmented reading shade",
+      helper: "A soft dark shade behind the overlaid readings improves contrast.",
+      selector: { number: { min: 0, max: 80, step: 1, unit_of_measurement: "%", mode: "slider" } },
+    },
     selectField("circuit_strip_style", "Circuit strip style", [["inset", "Inset outline"], ["plain", "Borderless"]]),
     toggleField("show_readout_icons", "Show main readout icons"),
     toggleField("show_circuit_icons", "Show circuit icons"),
@@ -52,10 +63,11 @@ const inputGroups = [
       selector: { number: { min: 1, step: 0.1, unit_of_measurement: "kW", mode: "box" } },
     },
     toggleField("show_flow_glow", "Glow on active power paths"),
+    toggleField("hide_idle_sources", "Hide idle solar and grid wattage", "Keep the daily energy reading visible when live power is below the idle threshold."),
     {
       name: "idle_watts",
       label: "Idle below",
-      helper: "Main readings below this value show 0 W. Circuits below it appear only in the expanded Home list.",
+      helper: "Power below this value counts as idle. Individual circuits can override this threshold.",
       selector: { number: { min: 0, step: 1, unit_of_measurement: "W", mode: "box" } },
     },
     toggleField("show_idle_header", "Show idle circuits header", "Adds a heading above idle circuits in the expanded Home list."),
@@ -77,6 +89,12 @@ const carFields = [
 const circuitFields = [
   textField("name", "Circuit name"),
   entityField("entity", "Circuit power"),
+  {
+    name: "idle_watts",
+    label: "Ignore below (optional)",
+    helper: "Treat this circuit as idle below this wattage. Leave blank to use the card's idle threshold.",
+    selector: { number: { min: 0, step: 1, unit_of_measurement: "W", mode: "box" } },
+  },
   iconField("icon", "Circuit icon", DEFAULT_ICONS.circuit),
   entityField("secondary", "Secondary reading (optional)"),
   selectField("secondary_kind", "Secondary display", [
